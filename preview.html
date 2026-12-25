@@ -476,6 +476,31 @@ canvas.game-tractor-preview {
 @media (prefers-reduced-motion:reduce) {
     .steering-wheel svg { transition:none; }
 }
+
+@media (pointer:coarse) {
+    body {
+        min-height:100dvh;
+        padding:0;
+        background:#fff;
+        align-items:stretch;
+    }
+
+    .game {
+        width:100%;
+        max-width:none;
+        min-height:100dvh;
+        height:100dvh;
+        border-radius:0;
+        box-shadow:none;
+        display:flex;
+        flex-direction:column;
+    }
+
+    .game-scene {
+        flex:1;
+        min-height:0;
+    }
+}
 </style>
 </head>
 
@@ -697,7 +722,7 @@ let SPEED_FUEL_USAGE_RATIO = 0.5;
 
 // Verfügbare Zahlenbereiche für die Matheaufgaben.
 // Hier beliebige positive ganze Zahlen ergänzen oder entfernen.
-const NUMBER_RANGES = [5, 9, 12, 20];
+const NUMBER_RANGES = [3, 5, 9, 12, 20];
 const DEFAULT_NUMBER_RANGE = 9;
 
 // Regler-Menü für die Spieleinstellungen
