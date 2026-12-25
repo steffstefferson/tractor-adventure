@@ -1,0 +1,2133 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traktor-Mathe-Abenteuer</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    padding:15px;
+    background:#d9efff;
+    font-family:Arial,sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.game {
+    width:950px;
+    max-width:100%;
+    background:white;
+    border-radius:18px;
+    overflow:hidden;
+    box-shadow:0 8px 30px #55778855;
+}
+
+.header {
+    background:#347d37;
+    color:white;
+    padding:12px 16px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+}
+
+.header h2 {
+    margin:0;
+    font-size:21px;
+}
+
+.stats {
+    display:flex;
+    gap:13px;
+    align-items:center;
+    font-weight:bold;
+    font-size:14px;
+}
+
+.header-buttons {
+    display:flex;
+    gap:7px;
+}
+
+.header button {
+    border:0;
+    border-radius:8px;
+    padding:8px 11px;
+    font-weight:bold;
+    cursor:pointer;
+    white-space:nowrap;
+}
+
+.restart-button {
+    background:#f5c94b;
+    color:#333;
+}
+
+.menu-button {
+    background:#e9f4e6;
+    color:#286b2c;
+}
+
+canvas {
+    display:block;
+    width:100%;
+    background:#a8dcff;
+}
+
+.game-scene {
+    position:relative;
+}
+
+.steering-control {
+    position:absolute;
+    right:14px;
+    bottom:12px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+}
+
+.steering-wheel {
+    width:82px;
+    height:82px;
+    padding:8px;
+    border:0;
+    border-radius:50%;
+    background:linear-gradient(145deg,#f9fbf7,#c8d7c2);
+    box-shadow:0 3px 10px #173b2580, inset 0 0 0 2px #fff;
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+}
+
+.steering-wheel svg {
+    display:block;
+    width:100%;
+    height:100%;
+    filter:drop-shadow(0 2px 1px #0005);
+    transform:rotate(0deg);
+    transition:transform 160ms ease-out;
+}
+
+.steering-wheel.turning svg {
+    transform:rotate(var(--turn-angle));
+}
+
+.steering-wheel:focus-visible {
+    outline:3px solid #ffd54a;
+    outline-offset:3px;
+}
+
+.steering-hint {
+    padding:3px 6px;
+    border-radius:8px;
+    background:#173b25d9;
+    color:white;
+    font-size:9px;
+    font-weight:bold;
+    letter-spacing:.04em;
+    white-space:nowrap;
+}
+
+/* Small tractor canvases are overlays, not the blue game scene. */
+canvas.game-tractor-preview {
+    display:inline-block;
+    width:1.85em;
+    height:1.25em;
+    max-width:none;
+    background:transparent !important;
+    vertical-align:-0.16em;
+    overflow:visible;
+}
+.preview canvas.game-tractor-preview {
+    width:76px;
+    height:54px;
+    vertical-align:middle;
+}
+
+.question-panel {
+    text-align:center;
+    border:4px solid #f0c94b;
+    box-shadow:0 12px 35px #0005;
+}
+.question-panel p {
+    color:#555;
+}
+.question-panel .answers {
+    grid-template-columns:repeat(3,1fr);
+}
+.question-panel .answers button {
+    min-height:58px;
+}
+.question-panel .question {
+    font-size:38px;
+    margin:18px 0;
+}
+.question-area {
+    padding:15px;
+    text-align:center;
+    background:#fff9df;
+}
+
+.question {
+    font-size:32px;
+    font-weight:bold;
+    color:#315e2c;
+    margin:12px;
+}
+
+.answers {
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:10px;
+}
+
+.answers button {
+    padding:15px 5px;
+    font-size:24px;
+    font-weight:bold;
+    border:3px solid #68a64b;
+    background:#e5f6d9;
+    color:#285a26;
+    border-radius:12px;
+    cursor:pointer;
+}
+
+.answers button:hover:not(:disabled) {
+    background:#9bd879;
+    transform:translateY(-3px);
+}
+
+.answers button:disabled {
+    opacity:.55;
+    cursor:default;
+}
+
+.message {
+    min-height:28px;
+    padding-top:12px;
+    font-weight:bold;
+}
+
+.footer {
+    text-align:center;
+    padding:12px;
+    background:#347d37;
+    color:white;
+}
+
+.screen {
+    position:fixed;
+    inset:0;
+    background:#0009;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:15px;
+    z-index:10;
+}
+
+.panel {
+    background:white;
+    padding:25px;
+    border-radius:18px;
+    width:480px;
+    max-width:100%;
+    max-height:95vh;
+    overflow-y:auto;
+    text-align:center;
+}
+
+.tractor-options {
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:10px;
+    margin:20px 0;
+}
+
+.tractor-choice {
+    border:3px solid #ddd;
+    border-radius:12px;
+    padding:10px 5px 12px;
+    cursor:pointer;
+    background:#f5f5f5;
+    min-height:142px;
+}
+
+.tractor-choice.selected {
+    border-color:#328b35;
+    background:#e2f5dc;
+}
+
+.preview {
+    font-size:42px;
+    margin:5px;
+}
+
+/* Einheitliches SVG-Traktorsymbol; die Karosseriefarbe folgt der Auswahl. */
+.tractor-icon {
+    display:inline-flex;
+    width:1.85em;
+    height:1.25em;
+    vertical-align:-0.16em;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+}
+.tractor-icon svg {
+    display:block;
+    width:100%;
+    height:100%;
+    overflow:visible;
+}
+.preview .tractor-icon {
+    width:76px;
+    height:54px;
+    vertical-align:middle;
+}
+
+.color-options {
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    margin:15px;
+}
+
+.color-choice {
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    border:3px solid white;
+    outline:2px solid #aaa;
+    cursor:pointer;
+}
+
+.color-choice.selected {
+    outline:3px solid #278c35;
+}
+
+.settings-group {
+    margin:20px 0;
+}
+
+.settings-group select {
+    width:100%;
+    padding:12px;
+    border:2px solid #68a64b;
+    border-radius:9px;
+    font-size:16px;
+    background:#f5f9ed;
+    cursor:pointer;
+}
+
+.settings-group label {
+    display:block;
+    font-weight:bold;
+    margin-bottom:9px;
+    color:#315e2c;
+}
+
+.main-button {
+    background:#388b39;
+    color:white;
+    border:none;
+    border-radius:10px;
+    padding:14px 30px;
+    font-size:19px;
+    font-weight:bold;
+    cursor:pointer;
+    margin-top:12px;
+}
+
+.main-button:hover {
+    background:#286c2c;
+}
+
+ .start-actions {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-top:12px;
+}
+.start-actions .main-button { margin-top:0; }
+.gear-button {
+    width:52px;
+    height:52px;
+    border:0;
+    border-radius:12px;
+    background:#e7f1e2;
+    color:#285a26;
+    font-size:26px;
+    cursor:pointer;
+}
+.gear-button:hover { background:#cfe8c5; }
+.advanced-panel { width:620px; text-align:left; }
+.advanced-panel h2, .advanced-panel > p { text-align:center; }
+.config-control { margin:17px 0; }
+.config-control label {
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    font-weight:bold;
+    color:#315e2c;
+    margin-bottom:7px;
+}
+.config-control output {
+    color:#245d29;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+}
+.config-control input[type="range"] {
+    width:100%;
+    accent-color:#388b39;
+    cursor:pointer;
+}
+.config-help { display:block; color:#666; font-size:12px; margin-top:3px; }
+
+.hidden { display:none !important; }
+
+@keyframes fuelBlink {
+    0%, 100% { opacity:1; }
+    50% { opacity:.2; }
+}
+
+@media(max-width:600px) {
+    body { padding:5px; }
+    .header h2 { font-size:14px; }
+    .stats { font-size:11px; gap:7px; }
+    .header button { font-size:10px; padding:7px; }
+    .answers { grid-template-columns:repeat(3,1fr); }
+    .question { font-size:25px; }
+    .steering-control { right:9px; bottom:8px; }
+    .steering-wheel { width:70px; height:70px; padding:7px; }
+}
+
+@media (orientation:landscape) and (max-height:600px) {
+    body {
+        min-height:100dvh;
+        padding:6px;
+    }
+
+    .game {
+        width:min(100%, calc((100dvh - 56px) * 950 / 410));
+        border-radius:10px;
+    }
+
+    .header {
+        padding:6px 9px;
+        gap:5px;
+    }
+
+    .header h2 {
+        font-size:clamp(11px, 2.4vh, 18px);
+        white-space:nowrap;
+    }
+
+    .stats {
+        gap:clamp(4px, 1vw, 10px);
+        font-size:clamp(9px, 1.8vh, 13px);
+    }
+
+    .header-buttons { gap:4px; }
+    .header button {
+        padding:5px 7px;
+        font-size:clamp(9px, 1.7vh, 12px);
+    }
+
+    .footer { display:none; }
+    .steering-control { right:9px; bottom:8px; }
+    .steering-wheel { width:64px; height:64px; padding:6px; }
+    .steering-hint { font-size:8px; }
+
+    .screen { padding:6px; }
+    .panel {
+        width:min(92vw, 720px);
+        max-height:calc(100dvh - 12px);
+        padding:10px 16px;
+    }
+
+    #startScreen .panel > p { margin:4px 0; }
+    #startScreen .panel h1,
+    #startScreen .panel h3 { margin:6px 0; }
+    .tractor-options { gap:7px; margin:8px 0; }
+    .tractor-choice { min-height:82px; padding:4px; }
+    .tractor-choice small { display:block; font-size:10px; }
+    .preview { margin:0; font-size:30px; }
+    .preview canvas.game-tractor-preview { width:58px; height:40px; }
+    .color-options { margin:8px; gap:10px; }
+    .color-choice { width:28px; height:28px; }
+    .settings-group { margin:8px 0; }
+    .settings-group select { padding:8px; }
+    .main-button { padding:9px 18px; font-size:16px; }
+    .start-actions { margin-top:7px; }
+    .gear-button { width:44px; height:44px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .steering-wheel svg { transition:none; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <div class="header">
+        <h2><span class="tractor-icon" data-tractor-icon aria-hidden="true"></span> Traktor-Mathe-Abenteuer</h2>
+
+        <div class="stats">
+            <span>📏 <span id="distance">0</span> m</span>
+            <span>⛽ <span id="fuelText">100</span>%</span>
+            <span>🏆 <span id="highscore">0</span> m</span>
+
+            <div class="header-buttons">
+                <button class="restart-button" onclick="restartGame()">
+                    ↻ Neustart
+                </button>
+                <button class="menu-button" onclick="backToStart()">
+                    ☰ Menü
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-scene">
+        <canvas id="gameCanvas" width="950" height="410"></canvas>
+        <div class="steering-control">
+            <button class="steering-wheel" id="steeringWheel" type="button"
+                onclick="steer()" aria-label="In die obere Spur wechseln" title="Spur wechseln">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle cx="50" cy="50" r="41" fill="#28362c" stroke="#17221a" stroke-width="5"/>
+                    <circle cx="50" cy="50" r="27" fill="none" stroke="#e8eee5" stroke-width="7"/>
+                    <circle cx="50" cy="50" r="8" fill="#e8eee5"/>
+                    <path d="M50 23v19M26 68l17-10M74 68 57 58" fill="none"
+                        stroke="#e8eee5" stroke-width="7" stroke-linecap="round"/>
+                </svg>
+            </button>
+            <span class="steering-hint">TIPPE ZUM LENKEN</span>
+        </div>
+    </div>
+
+    <div class="screen hidden" id="questionPopup">
+    <div class="panel question-panel">
+        <h2>🧮 Kurzer Mathe-Stopp!</h2>
+        <p>Der Traktor hält an. Löse die Aufgabe, um weiterzufahren.</p>
+        <div class="question" id="question">3 + 4 = ?</div>
+        <div class="answers" id="answers"></div>
+        <div class="message" id="message">Wähle die richtige Antwort!</div>
+    </div>
+</div>
+
+    <div class="footer">
+        🌻 Löse Matheaufgaben und fahre so weit du kannst! 🌻
+        <br><small>Mit dem Lenkrad oder ↑ und ↓ wechselst du die Spur.</small>
+    </div>
+
+</div>
+
+<!-- START- UND EINSTELLUNGSBILDSCHIRM -->
+
+<div class="screen" id="startScreen">
+    <div class="panel">
+
+        <h1><span class="tractor-icon" data-tractor-icon aria-hidden="true"></span> Traktor-Abenteuer</h1>
+        <p>Wähle deinen Traktor und die Spieleinstellungen!</p>
+
+        <h3>Traktortyp auswählen</h3>
+
+        <div class="tractor-options">
+
+            <div class="tractor-choice selected" data-tractor-type="0" onclick="selectType(0)">
+                <div class="preview"><span class="tractor-icon" data-tractor-icon aria-hidden="true"></span></div>
+                <b>Klassisch</b>
+                <small>Traditioneller Ackerschlepper</small>
+            </div>
+
+            <div class="tractor-choice" data-tractor-type="1" onclick="selectType(1)">
+                <div class="preview"><span class="tractor-icon" data-tractor-icon aria-hidden="true"></span></div>
+                <b>Modern</b>
+                <small>Geschlossene Kabine</small>
+            </div>
+
+            <div class="tractor-choice" data-tractor-type="2" onclick="selectType(2)">
+                <div class="preview"><span class="tractor-icon" data-tractor-icon aria-hidden="true"></span></div>
+                <b>Kraftpaket</b>
+                <small>Schwerer Traktor</small>
+            </div>
+
+        </div>
+
+        <h3>Traktorfarbe auswählen</h3>
+
+        <div class="color-options">
+
+            <button class="color-choice selected"
+                style="background:#e63922"
+                onclick="selectColor('#e63922',this)"></button>
+
+            <button class="color-choice"
+                style="background:#318b35"
+                onclick="selectColor('#318b35',this)"></button>
+
+            <button class="color-choice"
+                style="background:#e5b52b"
+                onclick="selectColor('#e5b52b',this)"></button>
+
+            <button class="color-choice"
+                style="background:#2674c9"
+                onclick="selectColor('#2674c9',this)"></button>
+
+            <button class="color-choice"
+                style="background:#dc62a3"
+                onclick="selectColor('#dc62a3',this)"></button>
+
+        </div>
+
+        <div class="settings-group">
+            <label for="numberRange">➕ Zahlenbereich auswählen</label>
+
+            <select id="numberRange"></select>
+        </div>
+
+        <div class="start-actions">
+            <button class="main-button" onclick="startGame()">
+                Losfahren! <span class="tractor-icon" data-tractor-icon aria-hidden="true"></span>
+            </button>
+            <button class="gear-button" type="button" onclick="openAdvancedSettings()" aria-label="Spieleinstellungen konfigurieren" title="Spieleinstellungen konfigurieren">
+                ⚙️
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- KONFIGURATIONSMENÜ -->
+<div class="screen hidden" id="advancedSettings">
+    <div class="panel advanced-panel">
+        <h2>⚙️ Spieleinstellungen</h2>
+        <p>Stelle das Spiel mit den Reglern nach deinen Wünschen ein.</p>
+        <div class="settings-group">
+            <label for="advancedDifficulty">🎮 Schwierigkeitsgrad</label>
+            <select id="advancedDifficulty" onchange="difficulty=this.value">
+                <option value="easy">Einfach – geringer Kraftstoffverbrauch</option>
+                <option value="medium" selected>Mittel – normaler Kraftstoffverbrauch</option>
+                <option value="hard">Schwer – hoher Kraftstoffverbrauch</option>
+            </select>
+        </div>
+        <div id="configControls"></div>
+        <button class="main-button" type="button" onclick="closeAdvancedSettings()">Fertig</button>
+    </div>
+</div>
+
+<!-- SPIELENDE -->
+
+<div class="screen hidden" id="gameOver">
+    <div class="panel">
+        <h1 id="gameOverTitle">⛽ Kein Kraftstoff mehr!</h1>
+        <h2 id="finalDistance">0 Meter</h2>
+        <h3>🏆 Bestweite: <span id="finalHighscore">0</span> m</h3>
+        <p>Gut gefahren! Schaffst du beim nächsten Mal mehr?</p>
+
+        <button class="main-button" onclick="restartGame()">
+            Nochmal spielen <span class="tractor-icon" data-tractor-icon aria-hidden="true"></span>
+        </button>
+
+        <br>
+
+        <button class="main-button" onclick="shareScoreOnWhatsApp()" style="background:#25D366;color:white;">
+            📲 Ergebnis auf WhatsApp teilen
+        </button>
+
+        <br>
+
+        <button class="main-button" onclick="backToStart()">
+            Einstellungen ändern
+        </button>
+    </div>
+</div>
+
+<script>
+
+// ============================================================
+// SPIELEINSTELLUNGEN — Werte hier anpassen
+// ============================================================
+
+// Mathe-Stopp nach dieser Fahrstrecke in Metern anzeigen.
+// Ein höherer Wert bedeutet weniger Mathe-Stopps.
+let MATH_STOP_INTERVAL_METERS = 140;
+
+// Abstand zwischen Hindernissen in Pixeln der scrollenden Spielwelt.
+// Höhere Werte bedeuten weniger Hindernisse. Jedes Hindernis erhält einen zufälligen
+// Abstand zwischen diesen beiden Werten.
+let OBSTACLE_GAP_MIN = 450;
+let OBSTACLE_GAP_MAX = 1050;
+
+// Kraftstoff-Bonus/-Abzug pro Matheaufgabe in Prozentpunkten.
+let FUEL_REWARD_CORRECT = 20;
+let FUEL_PENALTY_WRONG = 15;
+
+// Geschwindigkeitssteigerung mit zunehmender Fahrstrecke.
+// BASE_DRIVING_SPEED ist die Startgeschwindigkeit.
+// SPEED_INCREASE_PER_METER bestimmt die Beschleunigung pro Meter.
+// MAX_DRIVING_SPEED ist die Höchstgeschwindigkeit.
+let BASE_DRIVING_SPEED = 2.5;
+let SPEED_INCREASE_PER_METER = 0.012;
+let MAX_DRIVING_SPEED = 7.5;
+
+// Kraftstoffverbrauch während der Fahrt.
+// BASE_FUEL_USAGE ist der Kraftstoffverbrauch pro Frame bei mittlerem Schwierigkeitsgrad
+// bei BASE_DRIVING_SPEED (bei 60 FPS).
+// SPEED_FUEL_USAGE_RATIO bestimmt den zusätzlichen Verbrauch durch höhere Geschwindigkeit:
+//   0   = Geschwindigkeit beeinflusst den Verbrauch nicht
+//   0.5 = bei doppelter Startgeschwindigkeit beträgt der Verbrauch das 1,5-Fache
+//   1   = bei doppelter Startgeschwindigkeit beträgt der Verbrauch das 2-Fache
+let BASE_FUEL_USAGE = 0.008;
+let SPEED_FUEL_USAGE_RATIO = 0.5;
+
+// Verfügbare Zahlenbereiche für die Matheaufgaben.
+// Hier beliebige positive ganze Zahlen ergänzen oder entfernen.
+const NUMBER_RANGES = [5, 9, 12, 20];
+const DEFAULT_NUMBER_RANGE = 9;
+
+// Regler-Menü für die Spieleinstellungen
+const CONFIG_SLIDERS = [
+    { key:"MATH_STOP_INTERVAL_METERS", label:"Abstand zwischen Mathe-Stopps", min:50, max:400, step:10, unit:" m", help:"Höher = weniger Mathe-Stopps." },
+    { key:"OBSTACLE_GAP_MIN", label:"Kleinster Hindernisabstand", min:200, max:1500, step:25, unit:" px", help:"Untergrenze für den zufälligen Abstand." },
+    { key:"OBSTACLE_GAP_MAX", label:"Größter Hindernisabstand", min:300, max:2500, step:25, unit:" px", help:"Obergrenze für den zufälligen Abstand." },
+    { key:"FUEL_REWARD_CORRECT", label:"Kraftstoff-Bonus bei richtiger Antwort", min:0, max:50, step:1, unit:" %", help:"Kraftstoff, der bei einer richtigen Antwort hinzukommt." },
+    { key:"FUEL_PENALTY_WRONG", label:"Kraftstoff-Abzug bei falscher Antwort", min:0, max:50, step:1, unit:" %", help:"Kraftstoff, der bei einer falschen Antwort abgezogen wird." },
+    { key:"BASE_DRIVING_SPEED", label:"Startgeschwindigkeit", min:1, max:5, step:0.1, unit:"", decimals:1 },
+    { key:"SPEED_INCREASE_PER_METER", label:"Beschleunigung pro Meter", min:0, max:0.03, step:0.001, unit:"", decimals:3, help:"Wie schnell der Traktor mit der Strecke schneller wird." },
+    { key:"MAX_DRIVING_SPEED", label:"Höchstgeschwindigkeit", min:3, max:12, step:0.1, unit:"", decimals:1 },
+    { key:"BASE_FUEL_USAGE", label:"Grundverbrauch", min:0.001, max:0.05, step:0.001, unit:"", decimals:3, help:"Kraftstoffverbrauch pro Frame bei mittlerem Schwierigkeitsgrad und Startgeschwindigkeit." },
+    { key:"SPEED_FUEL_USAGE_RATIO", label:"Mehrverbrauch durch Geschwindigkeit", min:0, max:2, step:0.05, unit:"", decimals:2, help:"0 = kein Mehrverbrauch; 1 = bei doppelter Geschwindigkeit doppelt so hoher Verbrauch." }
+];
+
+function configValue(key) {
+    return ({
+        MATH_STOP_INTERVAL_METERS, OBSTACLE_GAP_MIN, OBSTACLE_GAP_MAX,
+        FUEL_REWARD_CORRECT, FUEL_PENALTY_WRONG, BASE_DRIVING_SPEED,
+        SPEED_INCREASE_PER_METER, MAX_DRIVING_SPEED, BASE_FUEL_USAGE,
+        SPEED_FUEL_USAGE_RATIO
+    })[key];
+}
+
+function setConfigValue(key, value) {
+    switch (key) {
+        case "MATH_STOP_INTERVAL_METERS": MATH_STOP_INTERVAL_METERS = value; break;
+        case "OBSTACLE_GAP_MIN": OBSTACLE_GAP_MIN = value; break;
+        case "OBSTACLE_GAP_MAX": OBSTACLE_GAP_MAX = value; break;
+        case "FUEL_REWARD_CORRECT": FUEL_REWARD_CORRECT = value; break;
+        case "FUEL_PENALTY_WRONG": FUEL_PENALTY_WRONG = value; break;
+        case "BASE_DRIVING_SPEED": BASE_DRIVING_SPEED = value; break;
+        case "SPEED_INCREASE_PER_METER": SPEED_INCREASE_PER_METER = value; break;
+        case "MAX_DRIVING_SPEED": MAX_DRIVING_SPEED = value; break;
+        case "BASE_FUEL_USAGE": BASE_FUEL_USAGE = value; break;
+        case "SPEED_FUEL_USAGE_RATIO": SPEED_FUEL_USAGE_RATIO = value; break;
+    }
+    // Hindernis-Unter- und Obergrenze bleiben immer in sinnvoller Reihenfolge.
+    if (key === "OBSTACLE_GAP_MIN" && OBSTACLE_GAP_MIN >= OBSTACLE_GAP_MAX) {
+        OBSTACLE_GAP_MAX = Math.min(2500, OBSTACLE_GAP_MIN + 25);
+    }
+    if (key === "OBSTACLE_GAP_MAX" && OBSTACLE_GAP_MAX <= OBSTACLE_GAP_MIN) {
+        OBSTACLE_GAP_MIN = Math.max(200, OBSTACLE_GAP_MAX - 25);
+    }
+    updateConfigControlValues();
+}
+
+function updateConfigControlValues() {
+    CONFIG_SLIDERS.forEach(item => {
+        const value = configValue(item.key);
+        const slider = document.getElementById(`cfg-${item.key}`);
+        const output = document.getElementById(`cfg-out-${item.key}`);
+        if (slider && document.activeElement !== slider) slider.value = value;
+        if (output) output.textContent = Number(value).toFixed(item.decimals || 0) + item.unit;
+    });
+}
+
+function renderConfigControls() {
+    const container = document.getElementById("configControls");
+    if (!container) return;
+    container.innerHTML = CONFIG_SLIDERS.map(item => {
+        const value = configValue(item.key);
+        const shown = Number(value).toFixed(item.decimals || 0) + item.unit;
+        return `<div class="config-control">
+            <label for="cfg-${item.key}"><span>${item.label}</span><output id="cfg-out-${item.key}">${shown}</output></label>
+            <input id="cfg-${item.key}" type="range" min="${item.min}" max="${item.max}" step="${item.step}" value="${value}" oninput="changeConfigSetting('${item.key}', this.value)">
+            ${item.help ? `<small class="config-help">${item.help}</small>` : ""}
+        </div>`;
+    }).join("");
+}
+
+function changeConfigSetting(key, rawValue) {
+    setConfigValue(key, Number(rawValue));
+}
+
+function openAdvancedSettings() {
+    renderConfigControls();
+    document.getElementById("advancedSettings").classList.remove("hidden");
+}
+
+function closeAdvancedSettings() {
+    document.getElementById("advancedSettings").classList.add("hidden");
+}
+
+// ============================================================
+// SPIELSTATUS
+// ============================================================
+
+const canvas = document.getElementById("gameCanvas");
+let ctx = canvas.getContext("2d");
+const steeringWheel = document.getElementById("steeringWheel");
+let steeringResetTimeout;
+
+let fuel = 100;
+let fuelDisplay = 100;
+let distance = 0;
+let speed = 2.5;
+let roadOffset = 0;
+
+let gameRunning = false;
+let correctAnswer = 0;
+let questionActive = false;
+
+let tractorColor = "#e63922";
+let tractorType = 0;
+
+let lastTime = 0;
+let nextQuestionDistance = 0;
+
+let trees = [];
+let flowers = [];
+
+let difficulty = "medium";
+let numberRange = DEFAULT_NUMBER_RANGE;
+
+let wheelRotation = 0;
+
+// Two road lanes: 0 = upper lane, 1 = lower lane.
+let currentLane = 1;
+const laneY = [265, 320];
+let obstacles = [];
+let obstacleSpawnIn = getNextObstacleInterval();
+
+let highscore = loadHighscore();
+
+// Difficulty scales the configurable base fuel usage.
+const fuelDifficultyMultiplier = {
+    easy: 0.5,
+    medium: 1,
+    hard: 2
+};
+
+// REKORD
+
+function loadHighscore() {
+    try {
+        return Number(localStorage.getItem("tractorMathHighscore")) || 0;
+    } catch(e) {
+        return 0;
+    }
+}
+
+function saveHighscore() {
+    try {
+        localStorage.setItem(
+            "tractorMathHighscore",
+            Math.floor(highscore)
+        );
+    } catch(e) {}
+}
+
+function updateHighscore() {
+
+    if(distance > highscore) {
+        highscore = Math.floor(distance);
+        saveHighscore();
+        document.getElementById("highscore").textContent = highscore;
+    }
+}
+
+// LANDSCHAFT
+
+function makeScenery() {
+
+    trees = [];
+    flowers = [];
+
+    for(let i=0;i<18;i++) {
+        trees.push({
+            x:Math.random()*1100,
+            y:170+Math.random()*65,
+            size:.7+Math.random()*.7
+        });
+    }
+
+    for(let i=0;i<50;i++) {
+        flowers.push({
+            x:Math.random()*1100,
+            y:240+Math.random()*55
+        });
+    }
+}
+
+makeScenery();
+
+// DETAILLIERTE SVG-TRAKTOREN: Drei klar unterscheidbare Modelle.
+// Die Vorschau jeder Auswahlkarte zeigt ihr eigenes Modell; die übrigen
+// Symbole zeigen den aktuell ausgewählten Traktor in der gewählten Farbe.
+function tractorWheelSvg(cx, cy, radius) {
+    const inner = radius * 0.48;
+    const hub = radius * 0.29;
+    // Agricultural tyres with visible lugs, rim dish, bolts and hub.
+    const lugs = Array.from({length:12}, (_, i) =>
+        `<rect x="${cx-2.2}" y="${cy-radius-1}" width="4.4" height="${Math.max(5,radius*.22)}"
+            rx="1.2" fill="#303a3f" stroke="#151c20" stroke-width=".7"
+            transform="rotate(${i*30} ${cx} ${cy})"/>`
+    ).join('');
+    const bolts = Array.from({length:8}, (_, i) => {
+        const a = i * Math.PI / 4;
+        const x = cx + Math.cos(a) * radius * .36;
+        const y = cy + Math.sin(a) * radius * .36;
+        return `<circle cx="${x}" cy="${y}" r="${Math.max(1.1,radius*.045)}" fill="#59666d"/>`;
+    }).join('');
+    return `
+        <g>
+            <circle cx="${cx}" cy="${cy}" r="${radius}" fill="#171e22" stroke="#0d1316" stroke-width="2.5"/>
+            ${lugs}
+            <circle cx="${cx}" cy="${cy}" r="${radius*.78}" fill="#242e33" stroke="#48545a" stroke-width="1.5"/>
+            <circle cx="${cx}" cy="${cy}" r="${inner}" fill="#aeb9bd" stroke="#46535a" stroke-width="2"/>
+            <circle cx="${cx}" cy="${cy}" r="${radius*.38}" fill="#68767c" stroke="#344047" stroke-width="1.5"/>
+            ${bolts}
+            <circle cx="${cx}" cy="${cy}" r="${hub}" fill="#dce3e5" stroke="#526067" stroke-width="2"/>
+            <circle cx="${cx}" cy="${cy}" r="${radius*.10}" fill="#65737a"/>
+        </g>`;
+}
+
+function tractorSvgForType(type) {
+    const c = tractorColor;
+    const wheelsClassic = tractorWheelSvg(48, 85, 27) + tractorWheelSvg(145, 87, 18);
+    // Modern utility tractor: single rear tyre, smaller front tyre, enclosed cab.
+    const wheelsModern = tractorWheelSvg(47, 84, 29) + tractorWheelSvg(151, 88, 20);
+    // Heavy-duty tractor: oversized rear tyres, wide front axle and reinforced chassis.
+    const wheelsPower = tractorWheelSvg(43, 83, 31) + tractorWheelSvg(151, 87, 25);
+
+    let body = '';
+    if (type === 0) {
+        body = `
+            <path d="M22 65 Q23 51 42 51 H59 Q76 51 79 67 L79 79 H67 V69 Q65 59 54 59 H43 Q32 59 31 70 V79 H22Z" fill="${c}" stroke="#263238" stroke-width="3"/>
+            <path d="M65 58 L84 48 H139 L151 69 L149 82 H76 L72 68Z" fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M83 54 H135 L142 66 H78Z" fill="#ffffff" opacity=".18"/>
+            <path d="M105 47 L108 25 H113 L116 48" fill="#59666d" stroke="#263238" stroke-width="2"/>
+            <path d="M103 24 H118" stroke="#263238" stroke-width="4" stroke-linecap="round"/>
+            <path d="M79 50 L79 29 Q79 25 83 25 H87 V52" fill="none" stroke="#303b40" stroke-width="5" stroke-linecap="round"/>
+            <path d="M84 55 L84 39 M84 39 L96 34" stroke="#303b40" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M75 59 L92 59 L92 64 L75 64Z" fill="#5b3826" stroke="#263238" stroke-width="2"/>
+            <path d="M145 68 L156 70 V78 H147Z" fill="#f9d86a" stroke="#263238" stroke-width="2"/>
+            <path d="M20 76 H157 V84 H20Z" fill="#354047" stroke="#20282c" stroke-width="2"/>
+            <path d="M151 78 H166 V84 H151Z" fill="#59666d" stroke="#263238" stroke-width="2"/>`;
+    } else if (type === 1) {
+        // Modern enclosed utility tractor with a sloped bonnet, tall glass cab,
+        // proper pillars, roof, exhaust and separated fenders.
+        body = `
+            <path d="M16 72 Q18 55 38 54 H61 Q78 55 82 72 L82 82 H69 V71 Q67 62 54 62 H43 Q30 62 28 74 V82 H16Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M71 61 L91 52 H139 L157 67 L157 82 H76 L73 70Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M82 50 L88 17 Q89 12 96 12 H126 Q133 12 136 19 L145 54 L137 58 H84Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M96 18 H122 Q127 18 129 24 L136 49 H88Z"
+                  fill="#83cbe5" stroke="#263238" stroke-width="2.5"/>
+            <path d="M111 18 L110 49" stroke="#dff8ff" stroke-width="2.5"/>
+            <path d="M93 22 L101 20 L97 42 L88 45Z" fill="#e9fbff" opacity=".65"/>
+            <path d="M129 22 L138 51" stroke="#263238" stroke-width="3" fill="none"/>
+            <path d="M79 10 H139 L145 16 H77Z" fill="#29343a" stroke="#172126" stroke-width="2"/>
+            <path d="M91 11 L93 6 H128 L132 11Z" fill="#3b484e"/>
+            <path d="M85 54 L80 35 L76 35" stroke="#303b40" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M77 34 V23" stroke="#303b40" stroke-width="3"/>
+            <path d="M145 64 L158 68 V76 H150Z" fill="#f7d45e" stroke="#263238" stroke-width="2"/>
+            <path d="M79 59 H139" stroke="#ffffff" stroke-width="2" opacity=".2"/>
+            <path d="M14 79 H164 V86 H14Z" fill="#303b40" stroke="#1b252a" stroke-width="2"/>
+            <path d="M156 77 H169 V83 H156Z" fill="#59666d" stroke="#263238" stroke-width="1.5"/>`;
+    } else {
+        // Heavy-duty high-horsepower tractor: long reinforced bonnet, large
+        // enclosed cab, dual rear fender shape, heavy chassis and front weights.
+        body = `
+            <path d="M10 69 Q12 45 39 43 H67 Q91 44 96 68 L96 82 H80 V68 Q77 53 60 53 H38 Q22 53 21 70 V82 H10Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M73 60 L98 47 H151 L169 65 L167 82 H88 L82 68Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M87 46 L94 14 Q96 8 104 8 H135 Q143 8 147 17 L157 51 L148 56 H89Z"
+                  fill="${c}" stroke="#263238" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M103 15 H131 Q137 15 139 22 L147 47 H94Z"
+                  fill="#78c4e1" stroke="#263238" stroke-width="2.5"/>
+            <path d="M120 15 L117 47" stroke="#e4f8ff" stroke-width="2.5"/>
+            <path d="M100 19 L108 17 L103 39 L95 42Z" fill="#e9fbff" opacity=".65"/>
+            <path d="M140 20 L151 52" stroke="#263238" stroke-width="3" fill="none"/>
+            <path d="M84 5 H151 L157 12 H81Z" fill="#273238" stroke="#111a1e" stroke-width="2"/>
+            <path d="M89 49 L82 27 H77" stroke="#303b40" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M77 27 V17" stroke="#303b40" stroke-width="4"/>
+            <path d="M151 62 L169 65 V77 H158Z" fill="#f7d45e" stroke="#263238" stroke-width="2"/>
+            <path d="M88 55 H154" stroke="#ffffff" stroke-width="2" opacity=".22"/>
+            <path d="M7 77 H177 V87 H7Z" fill="#29343a" stroke="#151e22" stroke-width="2"/>
+            <path d="M8 82 H24 V91 H8Z M166 80 H180 V88 H166Z" fill="#59666d" stroke="#263238" stroke-width="1.5"/>
+            <path d="M95 59 H151" stroke="#263238" stroke-width="2" opacity=".55"/>`;
+    }
+
+    return `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 116" role="img" aria-label="${['Klassischer Traktor','Moderner Traktor','Kraftpaket-Traktor'][type]}">
+            <ellipse cx="94" cy="108" rx="83" ry="5" fill="#182329" opacity=".16"/>
+            ${type === 0 ? wheelsClassic : type === 1 ? wheelsModern : wheelsPower}
+            ${body}
+            <path d="M8 84 H181" stroke="#1f292e" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+}
+
+
+function renderTractorIcons() {
+    // Render the original in-game Canvas tractor artwork everywhere an icon
+    // is used: selection cards, heading, start button and game-over buttons.
+    document.querySelectorAll('[data-tractor-icon], .game-tractor-preview').forEach(element => {
+        const choice = element.closest('.tractor-choice');
+        const type = choice ? Number(choice.dataset.tractorType) : tractorType;
+        let preview = element;
+
+        if (element.matches('[data-tractor-icon]')) {
+            preview = document.createElement('canvas');
+            preview.className = 'tractor-icon game-tractor-preview';
+            preview.width = 240;
+            preview.height = 170;
+            preview.setAttribute('aria-label',
+                ['Klassischer Traktor','Moderner Traktor','Kraftpaket-Traktor'][type]);
+            element.replaceWith(preview);
+        }
+
+        preview.dataset.tractorType = String(type);
+        preview.setAttribute('aria-label',
+            ['Klassischer Traktor','Moderner Traktor','Kraftpaket-Traktor'][type]);
+
+        const previousContext = ctx;
+        const previewContext = preview.getContext('2d');
+        previewContext.clearRect(0, 0, preview.width, preview.height);
+        ctx = previewContext;
+        ctx.save();
+        // Same coordinate system and drawing functions as the game itself.
+        ctx.translate(66, 91);
+        if (type === 0) drawClassicTractor();
+        if (type === 1) drawModernTractor();
+        if (type === 2) drawPowerTractor();
+        ctx.restore();
+        ctx = previousContext;
+    });
+}
+
+// TRAKTORAUSWAHL
+
+function selectType(type) {
+
+    tractorType = type;
+
+    document.querySelectorAll(".tractor-choice").forEach(
+        (el,i)=>el.classList.toggle("selected",i===type)
+    );
+    renderTractorIcons();
+}
+
+function selectColor(color,button) {
+
+    tractorColor = color;
+
+    document.querySelectorAll(".color-choice").forEach(
+        el=>el.classList.remove("selected")
+    );
+
+    button.classList.add("selected");
+    renderTractorIcons();
+}
+
+// ZAHLENBEREICHE AUS DER KONFIGURATION LADEN
+function populateNumberRanges() {
+    const select = document.getElementById("numberRange");
+    select.innerHTML = "";
+
+    NUMBER_RANGES.forEach(maxValue => {
+        if (!Number.isInteger(maxValue) || maxValue < 1) return;
+        const option = document.createElement("option");
+        option.value = String(maxValue);
+        option.textContent = `Zahlen von 1 bis ${maxValue}`;
+        select.appendChild(option);
+    });
+
+    const defaultValue = NUMBER_RANGES.includes(DEFAULT_NUMBER_RANGE)
+        ? DEFAULT_NUMBER_RANGE
+        : NUMBER_RANGES.find(value => Number.isInteger(value) && value > 0);
+
+    if (defaultValue !== undefined) {
+        select.value = String(defaultValue);
+        numberRange = defaultValue;
+    }
+}
+
+// SPIELSTART
+
+function startGame() {
+
+    numberRange = Number(document.getElementById("numberRange").value);
+
+    fuel = 100;
+    fuelDisplay = 100;
+    distance = 0;
+    speed = 2.5;
+    roadOffset = 0;
+    wheelRotation = 0;
+    currentLane = 1;
+    updateSteeringLabel();
+    obstacles = [];
+    obstacleSpawnIn = getNextObstacleInterval();
+
+    gameRunning = true;
+    questionActive = false;
+    lastTime = 0;
+    nextQuestionDistance = MATH_STOP_INTERVAL_METERS;
+
+    makeScenery();
+
+    document.getElementById("startScreen").classList.add("hidden");
+    document.getElementById("gameOver").classList.add("hidden");
+
+    document.getElementById("questionPopup").classList.add("hidden");
+    updateStats();
+    draw();
+
+    requestAnimationFrame(update);
+}
+
+// RESPIELSTART
+
+function restartGame() {
+    startGame();
+}
+
+// MENÜ
+
+function backToStart() {
+
+    gameRunning = false;
+    questionActive = false;
+
+    document.getElementById("questionPopup").classList.add("hidden");
+    document.getElementById("gameOver").classList.add("hidden");
+    document.getElementById("startScreen").classList.remove("hidden");
+
+    draw();
+}
+
+// LANDSCHAFT
+
+function drawCloud(x,y) {
+
+    ctx.fillStyle="white";
+    ctx.beginPath();
+    ctx.arc(x,y,20,0,Math.PI*2);
+    ctx.arc(x+25,y-10,27,0,Math.PI*2);
+    ctx.arc(x+53,y,20,0,Math.PI*2);
+    ctx.fill();
+}
+
+function drawTree(x,y,size) {
+
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size,size);
+
+    ctx.fillStyle="#79502d";
+    ctx.fillRect(-7,0,14,55);
+
+    ctx.fillStyle="#276d32";
+
+    ctx.beginPath();
+    ctx.arc(0,-10,28,0,Math.PI*2);
+    ctx.arc(-17,5,21,0,Math.PI*2);
+    ctx.arc(17,5,21,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawBackground() {
+
+    let sky=ctx.createLinearGradient(0,0,0,410);
+
+    sky.addColorStop(0,"#65c4f5");
+    sky.addColorStop(1,"#d4f2ff");
+
+    ctx.fillStyle=sky;
+    ctx.fillRect(0,0,950,410);
+
+    // Sun
+    ctx.fillStyle="#ffe45c";
+    ctx.beginPath();
+    ctx.arc(790,65,38,0,Math.PI*2);
+    ctx.fill();
+
+    drawCloud(150,65);
+    drawCloud(430,95);
+    drawCloud(620,45);
+
+    // Hills
+    ctx.fillStyle="#7ab66a";
+
+    ctx.beginPath();
+    ctx.moveTo(0,235);
+    ctx.quadraticCurveTo(170,90,340,230);
+    ctx.quadraticCurveTo(550,110,750,230);
+    ctx.quadraticCurveTo(850,160,950,220);
+    ctx.lineTo(950,410);
+    ctx.lineTo(0,410);
+    ctx.fill();
+
+    // Fields
+    ctx.fillStyle="#8dcc60";
+    ctx.fillRect(0,220,950,180);
+
+    ctx.strokeStyle="#e0e99a";
+    ctx.lineWidth=2;
+
+    for(let i=0;i<15;i++) {
+        let x=i*100-(roadOffset%100);
+
+        ctx.beginPath();
+        ctx.moveTo(x,250);
+        ctx.lineTo(x-50,300);
+        ctx.stroke();
+    }
+
+    trees.forEach(t=>drawTree(t.x,t.y,t.size));
+
+    flowers.forEach(f=>{
+        ctx.fillStyle="#fff2a0";
+        ctx.beginPath();
+        ctx.arc(f.x,f.y,3,0,Math.PI*2);
+        ctx.fill();
+    });
+
+    // Road
+    ctx.fillStyle="#77766f";
+    ctx.fillRect(0,300,950,110);
+
+    ctx.fillStyle="#eee4b5";
+    ctx.fillRect(0,300,950,5);
+    ctx.fillRect(0,405,950,5);
+
+    // Dashed center line separates the two driving lanes.
+    ctx.fillStyle="#fff5c8";
+
+    for(let x=-100;x<1100;x+=150) {
+        ctx.fillRect(x-(roadOffset%150),354,70,5);
+    }
+}
+
+// REALISTIC TRACTOR COMPONENTS
+
+function drawWheel(x,y,r) {
+
+    ctx.save();
+    ctx.translate(x,y);
+
+    // Outer tire
+    ctx.fillStyle="#202020";
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.fill();
+
+    // Tire sidewall
+    ctx.strokeStyle="#555";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.arc(0,0,r-3,0,Math.PI*2);
+    ctx.stroke();
+
+    // Rotating tire tread blocks
+    ctx.save();
+    ctx.rotate(wheelRotation);
+
+    for(let i=0;i<12;i++) {
+        ctx.rotate(Math.PI/6);
+
+        ctx.fillStyle="#333";
+        ctx.beginPath();
+        ctx.roundRect(-4,-r-1,8,8,2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Metal rim
+    ctx.fillStyle="#aaa";
+    ctx.beginPath();
+    ctx.arc(0,0,r*.58,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.strokeStyle="#666";
+    ctx.lineWidth=3;
+    ctx.stroke();
+
+    // Hub
+    ctx.fillStyle="#555";
+    ctx.beginPath();
+    ctx.arc(0,0,r*.24,0,Math.PI*2);
+    ctx.fill();
+
+    // Hub bolts rotate with the wheel
+    ctx.save();
+    ctx.rotate(wheelRotation);
+
+    ctx.fillStyle="#ddd";
+
+    for(let i=0;i<6;i++) {
+        const a=i*Math.PI/3;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a)*r*.42,Math.sin(a)*r*.42,2.5,0,Math.PI*2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+}
+
+// CABIN
+
+function drawCabin(x,y,w,h) {
+
+    // Cabin frame
+    ctx.fillStyle="#333";
+    ctx.fillRect(x,y,w,5);
+    ctx.fillRect(x,y,5,h);
+    ctx.fillRect(x+w-5,y,5,h);
+    ctx.fillRect(x,y+h-5,w,5);
+
+    // Glass
+    ctx.fillStyle="#72c9e5";
+    ctx.fillRect(x+5,y+5,w-10,h-10);
+
+    // Glass reflections
+    ctx.strokeStyle="#d9f5ff";
+    ctx.lineWidth=3;
+
+    ctx.beginPath();
+    ctx.moveTo(x+10,y+10);
+    ctx.lineTo(x+w-12,y+h-10);
+    ctx.stroke();
+
+    // Window division
+    ctx.strokeStyle="#444";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(x+w*.65,y+5);
+    ctx.lineTo(x+w*.65,y+h-5);
+    ctx.stroke();
+}
+
+// TRACTOR DRAWING
+
+// The exact same SVG generator is used in the selection menu and on the
+// game canvas. Cache one rasterized canvas image per tractor type and color.
+const tractorCanvasImageCache = {};
+
+function getTractorCanvasImage() {
+    const key = `${tractorType}|${tractorColor}`;
+    if (tractorCanvasImageCache[key]) return tractorCanvasImageCache[key];
+
+    const image = new Image();
+    const svg = tractorSvgForType(tractorType);
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    tractorCanvasImageCache[key] = image;
+    return image;
+}
+
+function drawTractor() {
+    const bounce = gameRunning ? Math.sin(Date.now()/90)*1.5 : 0;
+
+    ctx.save();
+    ctx.translate(230, laneY[currentLane] + bounce);
+
+    if (tractorType === 0) drawClassicTractor();
+    if (tractorType === 1) drawModernTractor();
+    if (tractorType === 2) drawPowerTractor();
+
+    ctx.restore();
+}
+
+// CLASSIC FARM TRACTOR
+
+function drawClassicTractor() {
+
+    // Rear wheel
+    drawWheel(0,48,36);
+
+    // Front wheel
+    drawWheel(96,51,22);
+
+    // Rear mudguard
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.moveTo(-42,23);
+    ctx.lineTo(-42,-5);
+    ctx.quadraticCurveTo(-42,-21,-22,-21);
+    ctx.lineTo(23,-21);
+    ctx.quadraticCurveTo(42,-21,42,0);
+    ctx.lineTo(42,28);
+    ctx.lineTo(31,28);
+    ctx.lineTo(31,0);
+    ctx.quadraticCurveTo(31,-10,20,-10);
+    ctx.lineTo(-20,-10);
+    ctx.quadraticCurveTo(-31,-10,-31,0);
+    ctx.lineTo(-31,28);
+    ctx.closePath();
+    ctx.fill();
+
+    // Chassis
+    ctx.fillStyle="#333";
+    ctx.fillRect(-35,12,145,12);
+
+    // Engine hood
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.moveTo(28,-24);
+    ctx.lineTo(107,-20);
+    ctx.lineTo(113,8);
+    ctx.lineTo(26,8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Engine grille
+    ctx.fillStyle="#444";
+    ctx.fillRect(102,-15,10,23);
+
+    ctx.strokeStyle="#aaa";
+    ctx.lineWidth=2;
+    for(let i=0;i<4;i++) {
+        ctx.beginPath();
+        ctx.moveTo(104+i*2,-13);
+        ctx.lineTo(104+i*2,5);
+        ctx.stroke();
+    }
+
+    // Exhaust
+    ctx.fillStyle="#444";
+    ctx.fillRect(68,-53,7,30);
+    ctx.fillRect(64,-55,15,5);
+
+    // Driver cabin: open classic design
+    ctx.fillStyle="#333";
+    ctx.fillRect(-24,-56,5,46);
+    ctx.fillRect(27,-56,5,46);
+    ctx.fillRect(-29,-59,65,5);
+
+    // Seat
+    ctx.fillStyle="#3c2920";
+    ctx.fillRect(-15,-38,20,6);
+    ctx.fillRect(-12,-48,6,12);
+
+    // Steering wheel
+    ctx.strokeStyle="#333";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.arc(22,-28,9,0,Math.PI*2);
+    ctx.stroke();
+
+    // Headlight
+    ctx.fillStyle="#fff1a0";
+    ctx.fillRect(108,-12,8,10);
+
+    // Bumper
+    ctx.fillStyle="#444";
+    ctx.fillRect(108,7,15,6);
+
+    // Rear light
+    ctx.fillStyle="#e23a2e";
+    ctx.fillRect(-39,0,6,10);
+}
+
+// MODERN ENCLOSED TRACTOR
+
+function drawModernTractor() {
+
+    // Large rear and front wheels
+    drawWheel(-3,48,39);
+    drawWheel(102,51,26);
+
+    // Rear wheel fender
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.moveTo(-49,25);
+    ctx.lineTo(-49,-4);
+    ctx.quadraticCurveTo(-49,-36,-20,-36);
+    ctx.lineTo(20,-36);
+    ctx.quadraticCurveTo(42,-36,42,-4);
+    ctx.lineTo(42,26);
+    ctx.lineTo(32,26);
+    ctx.lineTo(32,-3);
+    ctx.quadraticCurveTo(32,-26,12,-26);
+    ctx.lineTo(-15,-26);
+    ctx.quadraticCurveTo(-38,-26,-38,-3);
+    ctx.lineTo(-38,26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Chassis
+    ctx.fillStyle="#333";
+    ctx.fillRect(-40,12,160,15);
+
+    // Modern bonnet
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.moveTo(40,-24);
+    ctx.lineTo(111,-19);
+    ctx.lineTo(117,12);
+    ctx.lineTo(35,12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Front grille
+    ctx.fillStyle="#333";
+    ctx.fillRect(107,-15,10,25);
+
+    ctx.fillStyle="#ddd";
+    ctx.fillRect(109,-12,5,19);
+
+    // Fully enclosed cabin
+    ctx.fillStyle="#333";
+    ctx.fillRect(-35,-91,78,5);
+    ctx.fillRect(-32,-88,5,78);
+    ctx.fillRect(39,-88,5,78);
+
+    ctx.fillStyle=tractorColor;
+    ctx.fillRect(-35,-87,78,8);
+
+    drawCabin(-30,-79,66,66);
+
+    // Cabin roof
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.roundRect(-42,-97,95,12,5);
+    ctx.fill();
+
+    // Exhaust
+    ctx.fillStyle="#444";
+    ctx.fillRect(60,-65,8,42);
+    ctx.fillRect(56,-68,16,5);
+
+    // Mirror
+    ctx.strokeStyle="#333";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(44,-60);
+    ctx.lineTo(55,-68);
+    ctx.stroke();
+
+    ctx.fillStyle="#444";
+    ctx.fillRect(51,-73,12,7);
+
+    // Lights
+    ctx.fillStyle="#fff2a0";
+    ctx.fillRect(111,-12,8,10);
+
+    // Bumper
+    ctx.fillStyle="#444";
+    ctx.fillRect(111,10,15,7);
+}
+
+// HEAVY-DUTY POWER TRACTOR
+
+function drawPowerTractor() {
+
+    // Extra large wheels
+    drawWheel(-5,49,44);
+    drawWheel(108,52,29);
+
+    // Large rear fenders
+    ctx.fillStyle=tractorColor;
+
+    ctx.beginPath();
+    ctx.moveTo(-57,27);
+    ctx.lineTo(-57,-8);
+    ctx.quadraticCurveTo(-57,-49,-18,-49);
+    ctx.lineTo(18,-49);
+    ctx.quadraticCurveTo(47,-49,47,-8);
+    ctx.lineTo(47,29);
+    ctx.lineTo(34,29);
+    ctx.lineTo(34,-7);
+    ctx.quadraticCurveTo(34,-36,12,-36);
+    ctx.lineTo(-16,-36);
+    ctx.quadraticCurveTo(-44,-36,-44,-7);
+    ctx.lineTo(-44,29);
+    ctx.closePath();
+    ctx.fill();
+
+    // Heavy chassis
+    ctx.fillStyle="#333";
+    ctx.fillRect(-48,12,177,20);
+
+    // Large bonnet
+    ctx.fillStyle=tractorColor;
+
+    ctx.beginPath();
+    ctx.moveTo(38,-33);
+    ctx.lineTo(118,-25);
+    ctx.lineTo(125,14);
+    ctx.lineTo(34,14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Heavy front grille
+    ctx.fillStyle="#333";
+    ctx.fillRect(115,-22,12,35);
+
+    ctx.strokeStyle="#aaa";
+    ctx.lineWidth=2;
+
+    for(let i=0;i<5;i++) {
+        ctx.beginPath();
+        ctx.moveTo(117+i*2,-19);
+        ctx.lineTo(117+i*2,10);
+        ctx.stroke();
+    }
+
+    // Enclosed reinforced cabin
+    ctx.fillStyle="#333";
+    ctx.fillRect(-42,-98,90,6);
+    ctx.fillRect(-39,-92,7,83);
+    ctx.fillRect(41,-92,7,83);
+
+    drawCabin(-32,-85,72,72);
+
+    // Strong roof
+    ctx.fillStyle=tractorColor;
+    ctx.beginPath();
+    ctx.roundRect(-48,-105,105,13,5);
+    ctx.fill();
+
+    // Roof lights
+    ctx.fillStyle="#fff4ae";
+    ctx.fillRect(-35,-102,10,5);
+    ctx.fillRect(35,-102,10,5);
+
+    // Heavy exhaust
+    ctx.fillStyle="#444";
+    ctx.fillRect(68,-75,10,43);
+    ctx.fillRect(64,-78,18,6);
+
+    // Side engine detail
+    ctx.fillStyle="#555";
+    ctx.fillRect(58,-10,38,10);
+
+    ctx.strokeStyle="#aaa";
+    for(let i=0;i<4;i++) {
+        ctx.beginPath();
+        ctx.moveTo(61+i*8,-8);
+        ctx.lineTo(61+i*8,-2);
+        ctx.stroke();
+    }
+
+    // Heavy bumper
+    ctx.fillStyle="#444";
+    ctx.fillRect(120,12,22,9);
+
+    // Headlights
+    ctx.fillStyle="#fff2a0";
+    ctx.fillRect(122,-17,7,12);
+    ctx.fillRect(122,-2,7,8);
+}
+
+// ROAD OBSTACLES
+
+function getNextObstacleInterval() {
+    return OBSTACLE_GAP_MIN +
+        Math.random() * (OBSTACLE_GAP_MAX - OBSTACLE_GAP_MIN);
+}
+
+function spawnObstacle() {
+    const lane = Math.floor(Math.random() * 2);
+    const kinds = ["hay", "rock", "crate"];
+
+    obstacles.push({
+        x: 1010,
+        lane: lane,
+        kind: kinds[Math.floor(Math.random() * kinds.length)]
+    });
+}
+
+function drawObstacle(obstacle) {
+    const x = obstacle.x;
+    const y = laneY[obstacle.lane] + 50;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (obstacle.kind === "hay") {
+        ctx.fillStyle = "#d9a52e";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#986b1d";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 15, 17, 0, 0, Math.PI * 2);
+        ctx.stroke();
+    } else if (obstacle.kind === "rock") {
+        ctx.fillStyle = "#777";
+        ctx.beginPath();
+        ctx.moveTo(-23, 10);
+        ctx.lineTo(-18, -8);
+        ctx.lineTo(-5, -17);
+        ctx.lineTo(13, -13);
+        ctx.lineTo(24, 4);
+        ctx.lineTo(17, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#555";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = "#a96b32";
+        ctx.fillRect(-19, -18, 38, 36);
+        ctx.strokeStyle = "#633d20";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-19, -18, 38, 36);
+        ctx.beginPath();
+        ctx.moveTo(-16, -15);
+        ctx.lineTo(16, 15);
+        ctx.moveTo(16, -15);
+        ctx.lineTo(-16, 15);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+function updateObstacles(delta) {
+    obstacleSpawnIn -= speed * delta;
+
+    if (obstacleSpawnIn <= 0) {
+        spawnObstacle();
+        obstacleSpawnIn = getNextObstacleInterval();
+    }
+
+    for (const obstacle of obstacles) {
+        obstacle.x -= speed * delta;
+    }
+
+    obstacles = obstacles.filter(obstacle => obstacle.x > -50);
+}
+
+function checkObstacleCollision() {
+    const tractorLeft = 175;
+    const tractorRight = 370;
+
+    return obstacles.some(obstacle =>
+        obstacle.lane === currentLane &&
+        obstacle.x + 23 >= tractorLeft &&
+        obstacle.x - 23 <= tractorRight
+    );
+}
+
+// HUD
+
+function drawFuel() {
+
+    ctx.fillStyle="white";
+    ctx.fillRect(20,20,165,52);
+
+    ctx.fillStyle="#333";
+    ctx.font="bold 16px Arial";
+    ctx.fillText("⛽ KRAFTSTOFF",30,40);
+
+    ctx.fillStyle="#ddd";
+    ctx.fillRect(30,48,140,14);
+
+    // Blinking red warning below 20%
+    if(fuel < 20) {
+
+        const blink = Math.floor(Date.now()/350)%2===0;
+
+        ctx.fillStyle=blink ? "#ff1515" : "#8b0000";
+        ctx.globalAlpha=blink ? 1 : .35;
+
+    } else {
+
+        ctx.fillStyle=fuel>30 ? "#48bd42" : "#ed3c28";
+        ctx.globalAlpha=1;
+    }
+
+    ctx.fillRect(30,48,140*Math.max(0,Math.min(100,fuelDisplay))/100,14);
+
+    ctx.globalAlpha=1;
+
+    ctx.strokeStyle="#555";
+    ctx.strokeRect(30,48,140,14);
+
+    if(fuel<20) {
+        ctx.fillStyle="#d71919";
+        ctx.font="bold 12px Arial";
+        ctx.fillText("WENIG KRAFTSTOFF!",31,85);
+    }
+}
+
+function drawDistance() {
+
+    ctx.fillStyle="white";
+    ctx.fillRect(750,20,180,52);
+
+    ctx.fillStyle="#333";
+    ctx.font="bold 18px Arial";
+    ctx.fillText("📏 "+Math.floor(distance)+" m",765,52);
+}
+
+function draw() {
+
+    ctx.clearRect(0,0,950,410);
+
+    drawBackground();
+    obstacles.forEach(drawObstacle);
+    drawTractor();
+    drawFuel();
+    drawDistance();
+}
+
+// GAME LOOP
+
+function update(timestamp) {
+
+    if(!gameRunning) return;
+
+    // A maths popup pauses the tractor, scenery, obstacles and fuel drain.
+    if(questionActive) return;
+
+    let delta=lastTime ?
+        Math.min((timestamp-lastTime)/16.67,3) : 1;
+
+    lastTime=timestamp;
+
+    // The tractor gradually accelerates as the journey gets longer.
+    speed = Math.min(BASE_DRIVING_SPEED + distance * SPEED_INCREASE_PER_METER, MAX_DRIVING_SPEED);
+
+    // Continuous driving
+    roadOffset+=speed*delta;
+    distance+=speed*delta*0.08;
+
+    // Wheel rotation
+    wheelRotation+=(speed*delta)/30;
+
+    // Obstacles move toward the tractor.
+    updateObstacles(delta);
+
+    // Fuel consumption increases with driving speed.
+    // At base speed the speed factor is 1; above base speed it rises
+    // according to SPEED_FUEL_USAGE_RATIO.
+    const speedRatio = speed / BASE_DRIVING_SPEED;
+    const speedFuelFactor = 1 + SPEED_FUEL_USAGE_RATIO * (speedRatio - 1);
+    const fuelDrain = BASE_FUEL_USAGE *
+        fuelDifficultyMultiplier[difficulty] * speedFuelFactor * delta;
+    fuel = Math.max(0, fuel - fuelDrain);
+
+    // Keep the displayed gauge synchronized with continuous fuel use.
+    // Maths-answer changes temporarily animate fuelDisplay separately;
+    // once driving resumes, this updates it to the live fuel amount.
+    fuelDisplay = fuel;
+
+    // Highscore
+    updateHighscore();
+
+    // Move trees
+    trees.forEach(t=>{
+        t.x-=speed*delta;
+
+        if(t.x < -60) {
+            t.x=1000+Math.random()*300;
+        }
+    });
+
+    // Move flowers
+    flowers.forEach(f=>{
+        f.x-=speed*delta;
+
+        if(f.x < -10) {
+            f.x=1000+Math.random()*300;
+        }
+    });
+
+    // A collision ends the game immediately.
+    if(checkObstacleCollision()) {
+        updateStats();
+        draw();
+        endGame("crash");
+        return;
+    }
+
+    // Out of fuel
+    if(fuel<=0) {
+
+        fuel=0;
+        updateStats();
+        draw();
+        endGame("fuel");
+
+        return;
+    }
+
+    // New question every 35 meters
+    if(distance>=nextQuestionDistance && !questionActive) {
+        newQuestion();
+    }
+
+    updateStats();
+    draw();
+
+    requestAnimationFrame(update);
+}
+
+// MATHEAUFGABEN
+
+function newQuestion() {
+
+    if(!gameRunning) return;
+
+    questionActive=true;
+    nextQuestionDistance=distance+MATH_STOP_INTERVAL_METERS;
+
+    document.getElementById("questionPopup").classList.remove("hidden");
+
+    let a=Math.floor(Math.random()*numberRange)+1;
+    let b=Math.floor(Math.random()*numberRange)+1;
+
+    correctAnswer=a+b;
+
+    document.getElementById("question").textContent=
+        a+" + "+b+" = ?";
+
+    let answers=[correctAnswer];
+
+    while(answers.length<6) {
+
+        let wrong=Math.floor(Math.random()*(numberRange*2))+1;
+
+        if(!answers.includes(wrong)) {
+            answers.push(wrong);
+        }
+    }
+
+    answers.sort(()=>Math.random()-.5);
+
+    const container=document.getElementById("answers");
+    container.innerHTML="";
+
+    answers.forEach(answer=>{
+
+        const button=document.createElement("button");
+        button.textContent=answer;
+
+        button.onclick=()=>checkAnswer(answer);
+
+        container.appendChild(button);
+    });
+
+    document.getElementById("message").textContent=
+        "Wähle die richtige Antwort!";
+
+    document.getElementById("message").style.color="#315e2c";
+}
+
+// ANTWORT PRÜFEN
+
+function animateFuelChange(from, to) {
+    const startTime = performance.now();
+    const duration = 700;
+
+    function frame(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        // Smooth ease-out interpolation for the fuel gauge.
+        const eased = 1 - Math.pow(1 - progress, 3);
+        fuelDisplay = from + (to - from) * eased;
+        draw();
+
+        if (progress < 1) {
+            requestAnimationFrame(frame);
+        } else {
+            fuelDisplay = to;
+            draw();
+        }
+    }
+
+    requestAnimationFrame(frame);
+}
+
+// ANTWORT PRÜFEN
+
+function checkAnswer(answer) {
+
+    if(!gameRunning || !questionActive) return;
+
+    const oldFuel = fuel;
+    questionActive = false;
+
+    document.querySelectorAll(".answers button")
+        .forEach(button => button.disabled = true);
+
+    if(answer === correctAnswer) {
+        fuel = Math.min(100, fuel + FUEL_REWARD_CORRECT);
+
+        document.getElementById("message").textContent =
+            `🎉 Richtig! +${FUEL_REWARD_CORRECT}% Kraftstoff. Weiter geht’s!`;
+        document.getElementById("message").style.color = "#23852c";
+    } else {
+        fuel = Math.max(0, fuel - FUEL_PENALTY_WRONG);
+
+        document.getElementById("message").textContent =
+            `❌ Leider falsch! -${FUEL_PENALTY_WRONG}% Kraftstoff. Weiter geht’s!`;
+        document.getElementById("message").style.color = "#d52e23";
+    }
+
+    updateStats();
+
+    // Close the question window so the animated fuel gauge is visible.
+    document.getElementById("questionPopup").classList.add("hidden");
+    animateFuelChange(oldFuel, fuel);
+
+    if(fuel <= 0) {
+        fuel = 0;
+        fuelDisplay = Math.max(0, oldFuel);
+        setTimeout(() => endGame("fuel"), 720);
+        return;
+    }
+
+    // Resume driving after the fuel change animation has had time to play.
+    setTimeout(() => {
+        if(!gameRunning) return;
+        lastTime = 0;
+        requestAnimationFrame(update);
+    }, 720);
+}
+
+// SPIELENDE
+
+function endGame(reason="fuel") {
+
+    gameRunning=false;
+    fuelDisplay = fuel;
+
+    updateHighscore();
+
+    document.getElementById("gameOverTitle").textContent =
+        reason === "crash" ? "🚧 Unfall! Du bist gegen ein Hindernis gefahren!" : "⛽ Kein Kraftstoff mehr!";
+
+    document.getElementById("finalDistance").textContent=
+        "Du bist "+Math.floor(distance)+" Meter gefahren!";
+
+    document.getElementById("finalHighscore").textContent=
+        highscore;
+
+    document.getElementById("gameOver").classList.remove("hidden");
+}
+
+// ERGEBNIS ÜBER WHATSAPP TEILEN
+function shareScoreOnWhatsApp() {
+    const score = Math.floor(distance);
+
+    // Emojis werden direkt aus Unicode-Codepoints aufgebaut, damit keine
+    // fehlerhafte Zeichenkodierung (� / %EF%BF%BD) in den WhatsApp-Link gelangt.
+    const emoji = codePoint => String.fromCodePoint(codePoint);
+    const text =
+        emoji(0x1F69C) + " Ich habe beim Traktor-Mathe-Abenteuer " +
+        score + " Meter geschafft! " + emoji(0x1F6E3) + emoji(0xFE0F) + "\n" +
+        emoji(0x1F3C6) + " Mein persönlicher Rekord: " + highscore + " Meter!\n" +
+        emoji(0x1F33B) + emoji(0x26FD) + " Schaffst du mehr?\n\n" +
+        "Spiele hier: https://steffstefferson.github.io/tractor-adventure/";
+
+    // Direkt den WhatsApp-Endpunkt verwenden. Der wa.me-Kurzlink leitet
+    // ueber api.whatsapp.com weiter und kann dabei Emojis in � umwandeln.
+    // Durch den direkten Aufruf wird diese fehlerhafte Weiterleitung umgangen.
+    const url = "https://api.whatsapp.com/send?text=" + encodeURIComponent(text);
+    window.open(url, "_blank", "noopener,noreferrer");
+}
+
+// ANZEIGEN AKTUALISIEREN
+
+function updateStats() {
+
+    document.getElementById("fuelText").textContent=
+        Math.round(fuel);
+
+    document.getElementById("distance").textContent=
+        Math.floor(distance);
+
+    document.getElementById("highscore").textContent=
+        highscore;
+}
+
+// SPURSTEUERUNG
+function updateSteeringLabel() {
+    steeringWheel.setAttribute(
+        "aria-label",
+        currentLane === 0 ? "In die untere Spur wechseln" : "In die obere Spur wechseln"
+    );
+}
+
+function steer() {
+    if(!gameRunning) return;
+
+    currentLane = currentLane === 0 ? 1 : 0;
+    updateSteeringLabel();
+
+    steeringWheel.style.setProperty(
+        "--turn-angle",
+        currentLane === 0 ? "-22deg" : "22deg"
+    );
+    steeringWheel.classList.remove("turning");
+    clearTimeout(steeringResetTimeout);
+    void steeringWheel.offsetWidth;
+    steeringWheel.classList.add("turning");
+    steeringResetTimeout = setTimeout(
+        () => steeringWheel.classList.remove("turning"),
+        180
+    );
+}
+
+document.addEventListener("keydown", event => {
+    if(event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+
+    // Prevent the page from scrolling when using the lane controls.
+    event.preventDefault();
+
+    if(!gameRunning) return;
+
+    if(event.key === "ArrowUp") {
+        currentLane = 0;
+    } else if(event.key === "ArrowDown") {
+        currentLane = 1;
+    }
+    updateSteeringLabel();
+});
+
+// ERSTE ZEICHNUNG
+
+populateNumberRanges();
+renderTractorIcons();
+document.getElementById("highscore").textContent=highscore;
+
+draw();
+
+</script>
+</body>
+</html>
