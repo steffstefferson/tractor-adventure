@@ -622,7 +622,9 @@ canvas.game-tractor-preview {
         <div class="settings-group">
             <label for="numberRange">➕ Zahlenbereich auswählen</label>
 
-            <select id="numberRange"></select>
+            <select id="numberRange">
+                <option value="3">Zahlen von 1 bis 3</option>
+            </select>
         </div>
 
         <div class="start-actions">
@@ -1084,14 +1086,17 @@ function selectColor(color,button) {
 // ZAHLENBEREICHE AUS DER KONFIGURATION LADEN
 function populateNumberRanges() {
     const select = document.getElementById("numberRange");
-    select.innerHTML = "";
+    const existingRanges = new Set(
+        Array.from(select.options, option => Number(option.value))
+    );
 
     NUMBER_RANGES.forEach(maxValue => {
-        if (!Number.isInteger(maxValue) || maxValue < 1) return;
+        if (!Number.isInteger(maxValue) || maxValue < 1 || existingRanges.has(maxValue)) return;
         const option = document.createElement("option");
         option.value = String(maxValue);
         option.textContent = `Zahlen von 1 bis ${maxValue}`;
         select.appendChild(option);
+        existingRanges.add(maxValue);
     });
 
     const defaultValue = NUMBER_RANGES.includes(DEFAULT_NUMBER_RANGE)
