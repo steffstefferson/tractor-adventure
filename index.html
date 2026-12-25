@@ -82,6 +82,62 @@ canvas {
     background:#a8dcff;
 }
 
+.game-scene {
+    position:relative;
+}
+
+.steering-control {
+    position:absolute;
+    right:14px;
+    bottom:12px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+}
+
+.steering-wheel {
+    width:82px;
+    height:82px;
+    padding:8px;
+    border:0;
+    border-radius:50%;
+    background:linear-gradient(145deg,#f9fbf7,#c8d7c2);
+    box-shadow:0 3px 10px #173b2580, inset 0 0 0 2px #fff;
+    cursor:pointer;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+}
+
+.steering-wheel svg {
+    display:block;
+    width:100%;
+    height:100%;
+    filter:drop-shadow(0 2px 1px #0005);
+    transform:rotate(0deg);
+    transition:transform 160ms ease-out;
+}
+
+.steering-wheel.turning svg {
+    transform:rotate(var(--turn-angle));
+}
+
+.steering-wheel:focus-visible {
+    outline:3px solid #ffd54a;
+    outline-offset:3px;
+}
+
+.steering-hint {
+    padding:3px 6px;
+    border-radius:8px;
+    background:#173b25d9;
+    color:white;
+    font-size:9px;
+    font-weight:bold;
+    letter-spacing:.04em;
+    white-space:nowrap;
+}
+
 /* Small tractor canvases are overlays, not the blue game scene. */
 canvas.game-tractor-preview {
     display:inline-block;
@@ -352,6 +408,98 @@ canvas.game-tractor-preview {
     .header button { font-size:10px; padding:7px; }
     .answers { grid-template-columns:repeat(3,1fr); }
     .question { font-size:25px; }
+    .steering-control { right:9px; bottom:8px; }
+    .steering-wheel { width:70px; height:70px; padding:7px; }
+}
+
+@media (orientation:landscape) and (max-height:600px) {
+    body {
+        min-height:100dvh;
+        padding:6px;
+    }
+
+    .game {
+        width:min(100%, calc((100dvh - 56px) * 950 / 410));
+        border-radius:10px;
+    }
+
+    .header {
+        padding:6px 9px;
+        gap:5px;
+    }
+
+    .header h2 {
+        font-size:clamp(11px, 2.4vh, 18px);
+        white-space:nowrap;
+    }
+
+    .stats {
+        gap:clamp(4px, 1vw, 10px);
+        font-size:clamp(9px, 1.8vh, 13px);
+    }
+
+    .header-buttons { gap:4px; }
+    .header button {
+        padding:5px 7px;
+        font-size:clamp(9px, 1.7vh, 12px);
+    }
+
+    .footer { display:none; }
+    .steering-control { right:9px; bottom:8px; }
+    .steering-wheel { width:64px; height:64px; padding:6px; }
+    .steering-hint { font-size:8px; }
+
+    .screen { padding:6px; }
+    .panel {
+        width:min(92vw, 720px);
+        max-height:calc(100dvh - 12px);
+        padding:10px 16px;
+    }
+
+    #startScreen .panel > p { margin:4px 0; }
+    #startScreen .panel h1,
+    #startScreen .panel h3 { margin:6px 0; }
+    .tractor-options { gap:7px; margin:8px 0; }
+    .tractor-choice { min-height:82px; padding:4px; }
+    .tractor-choice small { display:block; font-size:10px; }
+    .preview { margin:0; font-size:30px; }
+    .preview canvas.game-tractor-preview { width:58px; height:40px; }
+    .color-options { margin:8px; gap:10px; }
+    .color-choice { width:28px; height:28px; }
+    .settings-group { margin:8px 0; }
+    .settings-group select { padding:8px; }
+    .main-button { padding:9px 18px; font-size:16px; }
+    .start-actions { margin-top:7px; }
+    .gear-button { width:44px; height:44px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .steering-wheel svg { transition:none; }
+}
+
+@media (pointer:coarse) {
+    body {
+        min-height:100dvh;
+        padding:0;
+        background:#fff;
+        align-items:stretch;
+    }
+
+    .game {
+        width:100%;
+        max-width:none;
+        min-height:100dvh;
+        height:100dvh;
+        border-radius:0;
+        box-shadow:none;
+        display:flex;
+        flex-direction:column;
+    }
+
+    .game-scene {
+        flex:1;
+        min-height:0;
+    }
 }
 </style>
 </head>
@@ -379,7 +527,22 @@ canvas.game-tractor-preview {
         </div>
     </div>
 
-    <canvas id="gameCanvas" width="950" height="410"></canvas>
+    <div class="game-scene">
+        <canvas id="gameCanvas" width="950" height="410"></canvas>
+        <div class="steering-control">
+            <button class="steering-wheel" id="steeringWheel" type="button"
+                onclick="steer()" aria-label="In die obere Spur wechseln" title="Spur wechseln">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle cx="50" cy="50" r="41" fill="#28362c" stroke="#17221a" stroke-width="5"/>
+                    <circle cx="50" cy="50" r="27" fill="none" stroke="#e8eee5" stroke-width="7"/>
+                    <circle cx="50" cy="50" r="8" fill="#e8eee5"/>
+                    <path d="M50 23v19M26 68l17-10M74 68 57 58" fill="none"
+                        stroke="#e8eee5" stroke-width="7" stroke-linecap="round"/>
+                </svg>
+            </button>
+            <span class="steering-hint">TIPPE ZUM LENKEN</span>
+        </div>
+    </div>
 
     <div class="screen hidden" id="questionPopup">
     <div class="panel question-panel">
@@ -393,7 +556,7 @@ canvas.game-tractor-preview {
 
     <div class="footer">
         🌻 Löse Matheaufgaben und fahre so weit du kannst! 🌻
-        <br><small>Mit ↑ und ↓ wechselst du die Spur und weichst Hindernissen aus.</small>
+        <br><small>Mit dem Lenkrad oder ↑ und ↓ wechselst du die Spur.</small>
     </div>
 
 </div>
@@ -559,7 +722,7 @@ let SPEED_FUEL_USAGE_RATIO = 0.5;
 
 // Verfügbare Zahlenbereiche für die Matheaufgaben.
 // Hier beliebige positive ganze Zahlen ergänzen oder entfernen.
-const NUMBER_RANGES = [5, 9, 12, 20];
+const NUMBER_RANGES = [3, 5, 9, 12, 20];
 const DEFAULT_NUMBER_RANGE = 9;
 
 // Regler-Menü für die Spieleinstellungen
@@ -651,6 +814,8 @@ function closeAdvancedSettings() {
 
 const canvas = document.getElementById("gameCanvas");
 let ctx = canvas.getContext("2d");
+const steeringWheel = document.getElementById("steeringWheel");
+let steeringResetTimeout;
 
 let fuel = 100;
 let fuelDisplay = 100;
@@ -952,6 +1117,7 @@ function startGame() {
     roadOffset = 0;
     wheelRotation = 0;
     currentLane = 1;
+    updateSteeringLabel();
     obstacles = [];
     obstacleSpawnIn = getNextObstacleInterval();
 
@@ -1936,6 +2102,33 @@ function updateStats() {
 }
 
 // SPURSTEUERUNG
+function updateSteeringLabel() {
+    steeringWheel.setAttribute(
+        "aria-label",
+        currentLane === 0 ? "In die untere Spur wechseln" : "In die obere Spur wechseln"
+    );
+}
+
+function steer() {
+    if(!gameRunning) return;
+
+    currentLane = currentLane === 0 ? 1 : 0;
+    updateSteeringLabel();
+
+    steeringWheel.style.setProperty(
+        "--turn-angle",
+        currentLane === 0 ? "-22deg" : "22deg"
+    );
+    steeringWheel.classList.remove("turning");
+    clearTimeout(steeringResetTimeout);
+    void steeringWheel.offsetWidth;
+    steeringWheel.classList.add("turning");
+    steeringResetTimeout = setTimeout(
+        () => steeringWheel.classList.remove("turning"),
+        180
+    );
+}
+
 document.addEventListener("keydown", event => {
     if(event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
 
@@ -1949,6 +2142,7 @@ document.addEventListener("keydown", event => {
     } else if(event.key === "ArrowDown") {
         currentLane = 1;
     }
+    updateSteeringLabel();
 });
 
 // ERSTE ZEICHNUNG
