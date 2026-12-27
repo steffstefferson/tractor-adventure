@@ -154,6 +154,57 @@ canvas.game-tractor-preview {
     vertical-align:middle;
 }
 
+#questionPopup {
+    flex-direction:column;
+    gap:12px;
+}
+#questionResultPopup .question-result-panel {
+    text-align:center;
+    border:4px solid #f0c94b;
+    box-shadow:0 12px 35px #0005;
+    max-width:520px;
+}
+#questionResultPopup .solution {
+    margin:18px 0;
+    padding:14px;
+    border-radius:12px;
+    background:#fff9df;
+    color:#315e2c;
+    font-size:28px;
+    font-weight:bold;
+}
+#questionResultPopup #resultReward .earned-canisters {
+    font-size:30px;
+    letter-spacing:3px;
+    margin:12px 0 6px;
+}
+#questionResultPopup #resultReward strong {
+    display:block;
+    font-size:22px;
+    color:#23852c;
+    margin:6px 0;
+}
+#questionResultPopup .result-message {
+    font-size:20px;
+    font-weight:bold;
+    margin:12px 0;
+}
+.question-timer {
+    width:min(480px, calc(100vw - 60px));
+    height:14px;
+    overflow:hidden;
+    border:2px solid white;
+    border-radius:999px;
+    background:#263b25;
+    box-shadow:0 4px 14px #0005;
+}
+.question-timer-fill {
+    width:100%;
+    height:100%;
+    background:linear-gradient(90deg,#54c94b,#e8c83e);
+    transform-origin:left center;
+    transition:width .08s linear;
+}
 .question-panel {
     text-align:center;
     border:4px solid #f0c94b;
@@ -513,7 +564,7 @@ canvas.game-tractor-preview {
 
         <div class="stats">
             <span>📏 <span id="distance">0</span> m</span>
-            <span>⛽ <span id="fuelText">100</span>%</span>
+            <span>⛽ <span id="fuelText">100.0</span> l</span>
             <span>🏆 <span id="highscore">0</span> m</span>
 
             <div class="header-buttons">
@@ -551,6 +602,19 @@ canvas.game-tractor-preview {
         <div class="question" id="question">3 + 4 = ?</div>
         <div class="answers" id="answers"></div>
         <div class="message" id="message">Wähle die richtige Antwort!</div>
+    </div>
+    <div class="question-timer" aria-label="Verbleibende Antwortzeit">
+        <div class="question-timer-fill" id="questionTimerFill"></div>
+    </div>
+</div>
+
+<div class="screen hidden" id="questionResultPopup">
+    <div class="panel question-result-panel">
+        <h2 id="resultHeading">🧮 Ergebnis</h2>
+        <div class="solution" id="resultSolution"></div>
+        <p class="result-message" id="resultMessage"></p>
+        <p id="resultReward"></p>
+        <button class="main-button" type="button" onclick="continueAfterQuestion()">Weiter</button>
     </div>
 </div>
 
@@ -699,8 +763,11 @@ let OBSTACLE_GAP_MIN = 450;
 let OBSTACLE_GAP_MAX = 1050;
 
 // Kraftstoff-Bonus/-Abzug pro Matheaufgabe in Prozentpunkten.
-let FUEL_REWARD_CORRECT = 20;
-let FUEL_PENALTY_WRONG = 15;
+// Antwortzeit pro Matheaufgabe (2 bis 300 Sekunden) und Kraftstoff je Kanister.
+let QUESTION_TIME_LIMIT_SECONDS = 30;
+const TANK_CAPACITY_LITERS = 100;
+let FUEL_PER_CANISTER_LITERS = 5;
+const MAX_FUEL_CANISTERS = 5;
 
 // Geschwindigkeitssteigerung mit zunehmender Fahrstrecke.
 // BASE_DRIVING_SPEED ist die Startgeschwindigkeit.
@@ -717,7 +784,7 @@ let MAX_DRIVING_SPEED = 7.5;
 //   0   = Geschwindigkeit beeinflusst den Verbrauch nicht
 //   0.5 = bei doppelter Startgeschwindigkeit beträgt der Verbrauch das 1,5-Fache
 //   1   = bei doppelter Startgeschwindigkeit beträgt der Verbrauch das 2-Fache
-let BASE_FUEL_USAGE = 0.008;
+let BASE_FUEL_USAGE = 0.012;
 let SPEED_FUEL_USAGE_RATIO = 0.5;
 
 // Verfügbare Zahlenbereiche für die Matheaufgaben.
@@ -730,8 +797,8 @@ const CONFIG_SLIDERS = [
     { key:"MATH_STOP_INTERVAL_METERS", label:"Abstand zwischen Mathe-Stopps", min:50, max:400, step:10, unit:" m", help:"Höher = weniger Mathe-Stopps." },
     { key:"OBSTACLE_GAP_MIN", label:"Kleinster Hindernisabstand", min:200, max:1500, step:25, unit:" px", help:"Untergrenze für den zufälligen Abstand." },
     { key:"OBSTACLE_GAP_MAX", label:"Größter Hindernisabstand", min:300, max:2500, step:25, unit:" px", help:"Obergrenze für den zufälligen Abstand." },
-    { key:"FUEL_REWARD_CORRECT", label:"Kraftstoff-Bonus bei richtiger Antwort", min:0, max:50, step:1, unit:" %", help:"Kraftstoff, der bei einer richtigen Antwort hinzukommt." },
-    { key:"FUEL_PENALTY_WRONG", label:"Kraftstoff-Abzug bei falscher Antwort", min:0, max:50, step:1, unit:" %", help:"Kraftstoff, der bei einer falschen Antwort abgezogen wird." },
+    { key:"QUESTION_TIME_LIMIT_SECONDS", label:"Zeit für Mathefragen", min:2, max:300, step:1, unit:" s", help:"Zwischen 2 Sekunden und maximal 5 Minuten. Je schneller die Antwort, desto mehr Kanister." },
+    { key:"FUEL_PER_CANISTER_LITERS", label:"Inhalt pro Kanister", min:0.5, max:25, step:0.5, unit:" l", decimals:1, help:"Wie viele Liter ein verdienter Kanister in den Tank füllt." },
     { key:"BASE_DRIVING_SPEED", label:"Startgeschwindigkeit", min:1, max:5, step:0.1, unit:"", decimals:1 },
     { key:"SPEED_INCREASE_PER_METER", label:"Beschleunigung pro Meter", min:0, max:0.03, step:0.001, unit:"", decimals:3, help:"Wie schnell der Traktor mit der Strecke schneller wird." },
     { key:"MAX_DRIVING_SPEED", label:"Höchstgeschwindigkeit", min:3, max:12, step:0.1, unit:"", decimals:1 },
@@ -742,7 +809,7 @@ const CONFIG_SLIDERS = [
 function configValue(key) {
     return ({
         MATH_STOP_INTERVAL_METERS, OBSTACLE_GAP_MIN, OBSTACLE_GAP_MAX,
-        FUEL_REWARD_CORRECT, FUEL_PENALTY_WRONG, BASE_DRIVING_SPEED,
+        QUESTION_TIME_LIMIT_SECONDS, FUEL_PER_CANISTER_LITERS, BASE_DRIVING_SPEED,
         SPEED_INCREASE_PER_METER, MAX_DRIVING_SPEED, BASE_FUEL_USAGE,
         SPEED_FUEL_USAGE_RATIO
     })[key];
@@ -753,8 +820,8 @@ function setConfigValue(key, value) {
         case "MATH_STOP_INTERVAL_METERS": MATH_STOP_INTERVAL_METERS = value; break;
         case "OBSTACLE_GAP_MIN": OBSTACLE_GAP_MIN = value; break;
         case "OBSTACLE_GAP_MAX": OBSTACLE_GAP_MAX = value; break;
-        case "FUEL_REWARD_CORRECT": FUEL_REWARD_CORRECT = value; break;
-        case "FUEL_PENALTY_WRONG": FUEL_PENALTY_WRONG = value; break;
+        case "QUESTION_TIME_LIMIT_SECONDS": QUESTION_TIME_LIMIT_SECONDS = Math.max(2, Math.min(300, value)); break;
+        case "FUEL_PER_CANISTER_LITERS": FUEL_PER_CANISTER_LITERS = value; break;
         case "BASE_DRIVING_SPEED": BASE_DRIVING_SPEED = value; break;
         case "SPEED_INCREASE_PER_METER": SPEED_INCREASE_PER_METER = value; break;
         case "MAX_DRIVING_SPEED": MAX_DRIVING_SPEED = value; break;
@@ -826,6 +893,9 @@ let roadOffset = 0;
 let gameRunning = false;
 let correctAnswer = 0;
 let questionActive = false;
+let questionStartedAt = 0;
+let questionTimerFrame = 0;
+let questionResolved = false;
 
 let tractorColor = "#e63922";
 let tractorType = 0;
@@ -1123,6 +1193,8 @@ function startGame() {
 
     gameRunning = true;
     questionActive = false;
+    questionResolved = false;
+    cancelAnimationFrame(questionTimerFrame);
     lastTime = 0;
     nextQuestionDistance = MATH_STOP_INTERVAL_METERS;
 
@@ -1150,6 +1222,8 @@ function backToStart() {
 
     gameRunning = false;
     questionActive = false;
+    questionResolved = true;
+    cancelAnimationFrame(questionTimerFrame);
 
     document.getElementById("questionPopup").classList.add("hidden");
     document.getElementById("gameOver").classList.add("hidden");
@@ -1685,7 +1759,7 @@ function getNextObstacleInterval() {
 
 function spawnObstacle() {
     const lane = Math.floor(Math.random() * 2);
-    const kinds = ["hay", "rock", "crate"];
+    const kinds = ["hay", "rock", "crate", "pumpkin"];
 
     obstacles.push({
         x: 1010,
@@ -1702,29 +1776,177 @@ function drawObstacle(obstacle) {
     ctx.translate(x, y);
 
     if (obstacle.kind === "hay") {
-        ctx.fillStyle = "#d9a52e";
+        // Round straw bale: layered golden straw, wrapped ribs and a coiled end.
+        ctx.save();
+        ctx.shadowColor = "rgba(55, 37, 12, 0.38)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 4;
+        const bale = ctx.createLinearGradient(-22, -15, 22, 15);
+        bale.addColorStop(0, "#f5d477");
+        bale.addColorStop(0.48, "#dba83e");
+        bale.addColorStop(1, "#95601f");
+        ctx.fillStyle = bale;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 24, 17, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 25, 17, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "#986b1d";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 15, 17, 0, 0, Math.PI * 2);
-        ctx.stroke();
-    } else if (obstacle.kind === "rock") {
-        ctx.fillStyle = "#777";
-        ctx.beginPath();
-        ctx.moveTo(-23, 10);
-        ctx.lineTo(-18, -8);
-        ctx.lineTo(-5, -17);
-        ctx.lineTo(13, -13);
-        ctx.lineTo(24, 4);
-        ctx.lineTo(17, 14);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = "#555";
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "#95651f";
         ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 25, 17, 0, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Curved straw rows across the cylindrical side.
+        for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.ellipse(i * 8, 0, 4.5, 16.2, 0, -Math.PI / 2, Math.PI / 2);
+            ctx.strokeStyle = i % 2 ? "rgba(255, 226, 139, 0.8)" : "rgba(119, 75, 20, 0.55)";
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+        }
+        // Fine individual straw strands.
+        for (let i = 0; i < 17; i++) {
+            const sx = -19 + (i * 2.35);
+            const sy = Math.sin(i * 2.1) * 9;
+            ctx.beginPath();
+            ctx.moveTo(sx - 3, sy + 2);
+            ctx.quadraticCurveTo(sx, sy - 2, sx + 3, sy - 4);
+            ctx.strokeStyle = i % 2 ? "#f8df91" : "#a87527";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+        // Twine wrapped around the bale.
+        ctx.strokeStyle = "#6f5429";
+        ctx.lineWidth = 2;
+        [-12, 12].forEach(tx => {
+            ctx.beginPath();
+            ctx.ellipse(tx, 0, 2.2, 16.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+        // Spiral on the visible end of the roll.
+        ctx.fillStyle = "#e9bd58";
+        ctx.beginPath();
+        ctx.ellipse(20, 0, 5.5, 13.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#9c6b25";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(20, 0, 4, 10.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(20, -8);
+        ctx.bezierCurveTo(25, -3, 15, 1, 21, 5);
+        ctx.stroke();
+        ctx.restore();
+    } else if (obstacle.kind === "rock") {
+        // Warm, earthy stone with a raised silhouette and clearly visible facets.
+        // The colors deliberately contrast with the cool grey road surface.
+        ctx.save();
+        ctx.shadowColor = "rgba(45, 29, 15, 0.45)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = 5;
+
+        ctx.beginPath();
+        ctx.moveTo(-25, 10);
+        ctx.lineTo(-21, -5);
+        ctx.lineTo(-12, -17);
+        ctx.lineTo(2, -21);
+        ctx.lineTo(17, -15);
+        ctx.lineTo(26, 1);
+        ctx.lineTo(20, 14);
+        ctx.lineTo(5, 19);
+        ctx.lineTo(-14, 16);
+        ctx.closePath();
+        ctx.fillStyle = "#a85e32";
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#63391f";
+        ctx.stroke();
+
+        // Sunlit upper face.
+        ctx.beginPath();
+        ctx.moveTo(-21, -5);
+        ctx.lineTo(-12, -17);
+        ctx.lineTo(2, -21);
+        ctx.lineTo(8, -8);
+        ctx.lineTo(-5, 1);
+        ctx.closePath();
+        ctx.fillStyle = "#d99455";
+        ctx.fill();
+
+        // Dark right-hand facet gives the rock more depth.
+        ctx.beginPath();
+        ctx.moveTo(8, -8);
+        ctx.lineTo(17, -15);
+        ctx.lineTo(26, 1);
+        ctx.lineTo(20, 14);
+        ctx.lineTo(5, 19);
+        ctx.lineTo(2, 5);
+        ctx.closePath();
+        ctx.fillStyle = "#784126";
+        ctx.fill();
+
+        // Angular cracks and small highlights make the relief readable.
+        ctx.strokeStyle = "#59331f";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, -13);
+        ctx.lineTo(-7, -4);
+        ctx.lineTo(-13, 5);
+        ctx.moveTo(10, -5);
+        ctx.lineTo(5, 4);
+        ctx.lineTo(12, 10);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 213, 158, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-17, -8);
+        ctx.lineTo(-10, -15);
+        ctx.lineTo(0, -18);
+        ctx.stroke();
+        ctx.restore();
+    } else if (obstacle.kind === "pumpkin") {
+        // Deep orange pumpkin with individually shaded ribs and a green stem.
+        ctx.save();
+        ctx.shadowColor = "rgba(45, 28, 12, 0.4)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#d96a16";
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 22, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        const ribColors = ["#f59a2f", "#b94b0d", "#f7a43c", "#b94b0d", "#e98220"];
+        for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.ellipse(i * 7, 1, 6.5, 16, 0, 0, Math.PI * 2);
+            ctx.fillStyle = ribColors[i + 2];
+            ctx.fill();
+        }
+        ctx.strokeStyle = "rgba(112, 48, 9, 0.75)";
+        ctx.lineWidth = 1.3;
+        for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.ellipse(i * 7, 1, 6.5, 16, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        // Small curved stem and a subtle highlight.
+        ctx.strokeStyle = "#42652a";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(4, -22, 1, -25);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 195, 105, 0.9)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-7, -3, 10, -2.3, -1.15);
+        ctx.stroke();
+        ctx.restore();
     } else {
         ctx.fillStyle = "#a96b32";
         ctx.fillRect(-19, -18, 38, 36);
@@ -1777,13 +1999,13 @@ function drawFuel() {
 
     ctx.fillStyle="#333";
     ctx.font="bold 16px Arial";
-    ctx.fillText("⛽ KRAFTSTOFF",30,40);
+    ctx.fillText(`⛽ KRAFTSTOFF ${fuelDisplay.toFixed(1)} l`,30,40);
 
     ctx.fillStyle="#ddd";
     ctx.fillRect(30,48,140,14);
 
-    // Blinking red warning below 20%
-    if(fuel < 20) {
+    // Blinking red warning below 20% of the 100-liter tank.
+    if(fuel < TANK_CAPACITY_LITERS * 0.2) {
 
         const blink = Math.floor(Date.now()/350)%2===0;
 
@@ -1792,18 +2014,18 @@ function drawFuel() {
 
     } else {
 
-        ctx.fillStyle=fuel>30 ? "#48bd42" : "#ed3c28";
+        ctx.fillStyle=fuel > TANK_CAPACITY_LITERS * 0.3 ? "#48bd42" : "#ed3c28";
         ctx.globalAlpha=1;
     }
 
-    ctx.fillRect(30,48,140*Math.max(0,Math.min(100,fuelDisplay))/100,14);
+    ctx.fillRect(30,48,140*Math.max(0,Math.min(TANK_CAPACITY_LITERS,fuelDisplay))/TANK_CAPACITY_LITERS,14);
 
     ctx.globalAlpha=1;
 
     ctx.strokeStyle="#555";
     ctx.strokeRect(30,48,140,14);
 
-    if(fuel<20) {
+    if(fuel<TANK_CAPACITY_LITERS*0.2) {
         ctx.fillStyle="#d71919";
         ctx.font="bold 12px Arial";
         ctx.fillText("WENIG KRAFTSTOFF!",31,85);
@@ -1930,119 +2152,126 @@ function newQuestion() {
     if(!gameRunning) return;
 
     questionActive=true;
+    questionResolved=false;
     nextQuestionDistance=distance+MATH_STOP_INTERVAL_METERS;
+    questionStartedAt=performance.now();
 
     document.getElementById("questionPopup").classList.remove("hidden");
+    document.getElementById("questionTimerFill").style.width="100%";
 
     let a=Math.floor(Math.random()*numberRange)+1;
     let b=Math.floor(Math.random()*numberRange)+1;
 
     correctAnswer=a+b;
-
-    document.getElementById("question").textContent=
-        a+" + "+b+" = ?";
+    document.getElementById("question").textContent=a+" + "+b+" = ?";
 
     let answers=[correctAnswer];
-
     while(answers.length<6) {
-
         let wrong=Math.floor(Math.random()*(numberRange*2))+1;
-
-        if(!answers.includes(wrong)) {
-            answers.push(wrong);
-        }
+        if(!answers.includes(wrong)) answers.push(wrong);
     }
-
     answers.sort(()=>Math.random()-.5);
 
     const container=document.getElementById("answers");
     container.innerHTML="";
-
     answers.forEach(answer=>{
-
         const button=document.createElement("button");
         button.textContent=answer;
-
         button.onclick=()=>checkAnswer(answer);
-
         container.appendChild(button);
     });
 
-    document.getElementById("message").textContent=
-        "Wähle die richtige Antwort!";
-
+    document.getElementById("message").textContent="Wähle die richtige Antwort!";
     document.getElementById("message").style.color="#315e2c";
+    updateQuestionTimer();
 }
 
-// ANTWORT PRÜFEN
+function updateQuestionTimer() {
+    if(!questionActive || questionResolved) return;
+    const elapsed=(performance.now()-questionStartedAt)/1000;
+    const remaining=Math.max(0, QUESTION_TIME_LIMIT_SECONDS-elapsed);
+    const fraction=remaining/QUESTION_TIME_LIMIT_SECONDS;
+    document.getElementById("questionTimerFill").style.width=(fraction*100)+"%";
 
-function animateFuelChange(from, to) {
-    const startTime = performance.now();
-    const duration = 700;
-
-    function frame(now) {
-        const progress = Math.min((now - startTime) / duration, 1);
-        // Smooth ease-out interpolation for the fuel gauge.
-        const eased = 1 - Math.pow(1 - progress, 3);
-        fuelDisplay = from + (to - from) * eased;
-        draw();
-
-        if (progress < 1) {
-            requestAnimationFrame(frame);
-        } else {
-            fuelDisplay = to;
-            draw();
-        }
+    if(remaining<=0) {
+        resolveQuestion(false, true, 0);
+        return;
     }
-
-    requestAnimationFrame(frame);
+    questionTimerFrame=requestAnimationFrame(updateQuestionTimer);
 }
-
-// ANTWORT PRÜFEN
 
 function checkAnswer(answer) {
+    if(!gameRunning || !questionActive || questionResolved) return;
+    const elapsed=(performance.now()-questionStartedAt)/1000;
+    const remaining=Math.max(0, QUESTION_TIME_LIMIT_SECONDS-elapsed);
+    const correct=answer===correctAnswer;
+    const canisters=correct
+        ? Math.min(MAX_FUEL_CANISTERS, Math.max(1, Math.ceil(MAX_FUEL_CANISTERS*remaining/QUESTION_TIME_LIMIT_SECONDS)))
+        : 0;
+    resolveQuestion(correct, false, canisters);
+}
 
-    if(!gameRunning || !questionActive) return;
+function resolveQuestion(correct, timedOut, canisters) {
+    if(!gameRunning || !questionActive || questionResolved) return;
+    questionResolved=true;
+    questionActive=false;
+    cancelAnimationFrame(questionTimerFrame);
 
-    const oldFuel = fuel;
-    questionActive = false;
+    const oldFuel=fuel;
+    let fuelChange=0;
+    const earnedFuel=correct
+        ? Math.min(TANK_CAPACITY_LITERS-fuel, canisters*FUEL_PER_CANISTER_LITERS)
+        : 0;
 
-    document.querySelectorAll(".answers button")
-        .forEach(button => button.disabled = true);
+    if(correct) {
+        fuel=Math.min(TANK_CAPACITY_LITERS, fuel+earnedFuel);
+        fuelChange=fuel-oldFuel;
+    } else if(!timedOut) {
+        // A wrong answer costs 5 liters of fuel (5% of the 100-liter tank).
+        fuel=Math.max(0, fuel-5);
+        fuelChange=fuel-oldFuel;
+    }
 
-    if(answer === correctAnswer) {
-        fuel = Math.min(100, fuel + FUEL_REWARD_CORRECT);
+    document.getElementById("questionPopup").classList.add("hidden");
 
-        document.getElementById("message").textContent =
-            `🎉 Richtig! +${FUEL_REWARD_CORRECT}% Kraftstoff. Weiter geht’s!`;
-        document.getElementById("message").style.color = "#23852c";
+    const heading=document.getElementById("resultHeading");
+    const resultMessage=document.getElementById("resultMessage");
+    const resultReward=document.getElementById("resultReward");
+    document.getElementById("resultSolution").textContent=
+        `${document.getElementById("question").textContent.replace(" = ?", "")} = ${correctAnswer}`;
+
+    if(timedOut) {
+        heading.textContent="⏰ Zeit abgelaufen!";
+        resultMessage.textContent="Leider zu langsam – diesmal keine Kanister.";
+        resultMessage.style.color="#d52e23";
+        resultReward.textContent="0 Kanister verdient · +0.0 l Kraftstoff.";
+    } else if(correct) {
+        heading.textContent="🎉 Richtig!";
+        resultMessage.textContent="Super gelöst!";
+        resultMessage.style.color="#23852c";
+        resultReward.innerHTML=`<div class="earned-canisters" aria-label="${canisters} Kanister">${"⛽ ".repeat(canisters).trim()}</div><strong>+${earnedFuel.toFixed(1)} l Kraftstoff</strong><div>${canisters} Kanister verdient</div>`;
     } else {
-        fuel = Math.max(0, fuel - FUEL_PENALTY_WRONG);
-
-        document.getElementById("message").textContent =
-            `❌ Leider falsch! -${FUEL_PENALTY_WRONG}% Kraftstoff. Weiter geht’s!`;
-        document.getElementById("message").style.color = "#d52e23";
+        heading.textContent="❌ Falsch!";
+        resultMessage.textContent="Leider nicht richtig.";
+        resultMessage.style.color="#d52e23";
+        resultReward.textContent=`0 Kanister verdient (${fuelChange.toFixed(1)} l Kraftstoff).`;
     }
 
     updateStats();
+    document.getElementById("questionResultPopup").classList.remove("hidden");
+}
 
-    // Close the question window so the animated fuel gauge is visible.
-    document.getElementById("questionPopup").classList.add("hidden");
-    animateFuelChange(oldFuel, fuel);
-
-    if(fuel <= 0) {
-        fuel = 0;
-        fuelDisplay = Math.max(0, oldFuel);
-        setTimeout(() => endGame("fuel"), 720);
+function continueAfterQuestion() {
+    document.getElementById("questionResultPopup").classList.add("hidden");
+    if(fuel<=0) {
+        fuel=0;
+        fuelDisplay=0;
+        endGame("fuel");
         return;
     }
-
-    // Resume driving after the fuel change animation has had time to play.
-    setTimeout(() => {
-        if(!gameRunning) return;
-        lastTime = 0;
-        requestAnimationFrame(update);
-    }, 720);
+    fuelDisplay=fuel;
+    lastTime=0;
+    requestAnimationFrame(update);
 }
 
 // SPIELENDE
@@ -2092,7 +2321,7 @@ function shareScoreOnWhatsApp() {
 function updateStats() {
 
     document.getElementById("fuelText").textContent=
-        Math.round(fuel);
+        fuel.toFixed(1);
 
     document.getElementById("distance").textContent=
         Math.floor(distance);
